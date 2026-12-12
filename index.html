@@ -4,77 +4,115 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Enquiry Triage — demo for a high-street law firm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --ink: #1c2430; --muted: #5d6877; --line: #dfe3e8; --bg: #f5f6f8; --card: #fff;
-    --brand: #1f3a5f; --brand-soft: #e8eef6;
-    --red: #b42318; --red-soft: #fdecea; --amber: #a15c00; --amber-soft: #fff4e0;
-    --green: #1e7a46; --green-soft: #e6f4ec; --grey-soft: #eef0f3;
+    --ink: #171a18; --ink-2: #454341; --muted: #73706c; --faint: #a09c97;
+    --line: #e5dfd7; --line-2: #d6cfc5; --bg: #f6f4f2; --paper: #faf9f7; --card: #ffffff;
+    --green: #2f6b3a; --green-soft: #dff6e2;
+    --red: #a2382a; --red-soft: #f7e4df; --amber: #7d5e22; --amber-soft: #f3ead6;
+    --serif: "Newsreader", Georgia, serif;
+    --sans: "Inter", -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
-  header { background: var(--brand); color: #fff; padding: 18px 28px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
-  header span { opacity: .75; font-size: 13px; }
-  .demo-banner { background: var(--amber-soft); color: var(--amber); padding: 8px 28px; font-size: 13px; border-bottom: 1px solid #f1dfbd; }
-  main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 24px 28px 48px; max-width: 1200px; margin: 0 auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 22px 24px; }
-  .panel h2 { margin: 0 0 4px; font-size: 17px; }
-  .panel .sub { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
-  .firm { background: #fbfcfd; }
-  .firm h2::before { content: "Staff view"; display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; background: var(--brand-soft); color: var(--brand); border-radius: 4px; padding: 2px 6px; margin-right: 8px; vertical-align: 2px; }
-  label { display: block; font-weight: 500; margin: 14px 0 5px; font-size: 14px; }
+  body { margin: 0; font: 15px/1.55 var(--sans); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  .eyebrow { font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 18px 32px; border-bottom: 1px solid var(--line); background: var(--paper); }
+  header h1 { margin: 0; font: 400 22px/1 var(--serif); letter-spacing: -.3px; }
+
+  .demo-banner { padding: 9px 32px; font: 400 12px/1.4 var(--mono); color: var(--amber); background: var(--amber-soft); border-bottom: 1px solid #e9dcbf; }
+
+  .intro { max-width: 1200px; margin: 0 auto; padding: 56px 32px 8px; }
+  .intro h2 { margin: 14px 0 12px; font: 300 52px/1.04 var(--serif); letter-spacing: -1.4px; max-width: 760px; }
+  .intro p { margin: 0; max-width: 620px; color: var(--ink-2); font-size: 17px; }
+
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 32px 32px 56px; max-width: 1200px; margin: 0 auto; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .intro h2 { font-size: 38px; } header, .intro, main { padding-left: 20px; padding-right: 20px; } }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 28px; }
+  .panel.firm { background: var(--paper); }
+  .panel h3 { margin: 10px 0 6px; font: 300 28px/1.15 var(--serif); letter-spacing: -.5px; }
+  .panel .sub { margin: 0 0 22px; color: var(--muted); font-size: 14px; }
+
+  label { display: block; font-weight: 500; font-size: 13px; color: var(--ink-2); margin: 16px 0 6px; }
   input[type=text], input[type=email], input[type=tel], textarea {
-    width: 100%; padding: 9px 11px; border: 1px solid #c9cfd6; border-radius: 6px; font: inherit; color: inherit; background: #fff;
-  }
-  textarea { min-height: 130px; resize: vertical; }
-  input:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: transparent; }
+    width: 100%; padding: 10px 12px; font: inherit; color: var(--ink); background: var(--paper);
+    border: 1px solid var(--line-2); border-radius: 4px; transition: border-color .15s, box-shadow .15s, background .15s; }
+  input::placeholder, textarea::placeholder { color: var(--faint); }
+  textarea { min-height: 140px; resize: vertical; }
+  input:focus, textarea:focus { outline: none; background: #fff; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(23,26,24,.07); }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .consent { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: 13px; color: var(--muted); }
-  .consent input { margin-top: 3px; }
-  button { margin-top: 18px; background: var(--brand); color: #fff; border: 0; border-radius: 6px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
-  button:disabled { opacity: .55; cursor: default; }
-  button.link { background: none; color: var(--brand); padding: 0; margin: 0; font-weight: 500; text-decoration: underline; }
-  .note { font-size: 12px; color: var(--muted); margin-top: 14px; }
-  .alert { border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-weight: 500; }
-  .alert.danger { background: var(--red-soft); color: var(--red); border: 1px solid #f5c2bd; }
-  .alert.info { background: var(--grey-soft); }
-  .error { color: var(--red); font-size: 14px; margin-top: 10px; }
-  .empty { color: var(--muted); border: 1px dashed var(--line); border-radius: 8px; padding: 28px; text-align: center; font-size: 14px; }
-  .card { border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; background: #fff; }
-  .card h3 { margin: 0 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
-  .headline { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
-  .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-  .badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--grey-soft); }
-  .badge.area { background: var(--brand-soft); color: var(--brand); }
-  .badge.emergency, .badge.urgent { background: var(--red-soft); color: var(--red); }
-  .badge.standard { background: var(--amber-soft); color: var(--amber); }
-  .badge.low { background: var(--green-soft); color: var(--green); }
-  .field { margin: 10px 0 0; }
-  .field b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 3px; }
-  .field ul { margin: 0; padding-left: 18px; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 18px; }
+  .consent input { margin-top: 3px; accent-color: var(--ink); }
+
+  button { font: 500 14px/1 var(--sans); cursor: pointer; }
+  .btn { margin-top: 22px; background: var(--ink); color: #fff; border: 1px solid var(--ink); border-radius: 4px; padding: 12px 20px; transition: background .15s; }
+  .btn:hover { background: #000; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn-text { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+  .samples { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .samples .eyebrow { display: block; margin-bottom: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: var(--card); border: 1px solid var(--line-2); border-radius: 4px; padding: 7px 11px; font: 400 12px/1 var(--mono); color: var(--ink-2); }
+  .chip:hover { border-color: var(--ink); color: var(--ink); }
+
+  .alert { border-radius: 4px; padding: 14px 16px; margin-bottom: 18px; }
+  .alert.danger { background: var(--red-soft); color: var(--red); border: 1px solid #ecc9c0; font-weight: 500; }
+  .alert.info { background: var(--paper); border: 1px solid var(--line); font: 300 22px/1.35 var(--serif); letter-spacing: -.2px; padding: 22px; }
+  .error { color: var(--red); font-size: 13px; margin-top: 12px; }
+  .lead { margin: 0 0 4px; color: var(--ink-2); }
+
+  .empty { color: var(--muted); border: 1px dashed var(--line-2); border-radius: 6px; padding: 44px 24px; text-align: center; font-size: 14px; background: var(--card); }
+  .card { border: 1px solid var(--line); border-radius: 6px; padding: 20px 22px; margin-bottom: 14px; background: var(--card); }
+  .card h3 { margin: 0 0 14px; font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .headline { font: 400 21px/1.3 var(--serif); letter-spacing: -.2px; margin: 0 0 12px; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+  .badge { font: 500 11px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; padding: 6px 8px; border-radius: 4px; background: var(--bg); color: var(--ink-2); border: 1px solid var(--line); }
+  .badge.area { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .badge.emergency, .badge.urgent { background: var(--red-soft); color: var(--red); border-color: #ecc9c0; }
+  .badge.standard { background: var(--amber-soft); color: var(--amber); border-color: #e9dcbf; }
+  .badge.low { background: var(--green-soft); color: var(--green); border-color: #bfe5c5; }
+  .field { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+  .field b { display: block; font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .field ul { margin: 0; padding-left: 16px; }
+  .field li { margin: 3px 0; }
+  .field li::marker { color: var(--faint); }
   .flag { color: var(--red); }
-  .sheet-status { font-size: 13px; color: var(--muted); }
+  .sheet-status { font: 400 12px/1.4 var(--mono); color: var(--muted); }
   .sheet-status.ok { color: var(--green); }
-  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 8px; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 0 20px 30px; }
+
+  footer { max-width: 1200px; margin: 0 auto; padding: 22px 32px 40px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  footer a { color: inherit; }
 </style>
 </head>
 <body>
 <header>
   <h1 id="firmName">Harbour &amp; Co Solicitors</h1>
-  <span>AI enquiry triage: demo with a fictional firm</span>
+  <span class="eyebrow">Intake demo · fictional firm</span>
 </header>
 <div class="demo-banner" id="demoBanner" hidden>
   Demo mode: no API key is set, so a simple keyword matcher is standing in for the AI.
 </div>
 
+<section class="intro">
+  <span class="eyebrow">AI enquiry triage</span>
+  <h2>Every new enquiry, triaged in seconds.</h2>
+  <p>Describe a legal problem on the left. On the right, see what the firm's fee earners receive: the practice area, urgency and a note ready for the first call.</p>
+</section>
+
 <main>
   <!-- CLIENT SIDE -->
   <section class="panel" id="client">
-    <h2>Tell us how we can help</h2>
+    <span class="eyebrow">01 · Client view</span>
+    <h3>Tell us how we can help</h3>
     <p class="sub">Takes about two minutes. A member of our team will get back to you.</p>
 
     <div id="safety" class="alert danger" hidden></div>
@@ -90,32 +128,36 @@
       <textarea id="enquiry" required placeholder="e.g. I was dismissed from my job last week after raising a complaint about my manager…"></textarea>
       <label class="consent"><input type="checkbox" id="consent" required>
         I understand this form does not give legal advice and that my details will be used to respond to my enquiry.</label>
-      <button type="submit" id="btn1">Continue</button>
+      <button type="submit" class="btn" id="btn1">Continue</button>
       <div class="error" id="err1"></div>
-      <p class="note">Sample enquiries to try:
-        <button type="button" class="link" data-sample="0">dismissal</button> ·
-        <button type="button" class="link" data-sample="1">house purchase</button> ·
-        <button type="button" class="link" data-sample="2">court claim</button> ·
-        <button type="button" class="link" data-sample="3">out of scope</button>
-      </p>
+      <div class="samples">
+        <span class="eyebrow">Try a sample enquiry</span>
+        <div class="chips">
+          <button type="button" class="chip" data-sample="0">Dismissal</button>
+          <button type="button" class="chip" data-sample="1">House purchase</button>
+          <button type="button" class="chip" data-sample="2">Court claim</button>
+          <button type="button" class="chip" data-sample="3">Out of scope</button>
+        </div>
+      </div>
     </form>
 
     <form id="step2" hidden>
-      <p><strong>Thanks. A few quick questions so the right person can help you.</strong></p>
+      <p class="lead">Thanks. A few quick questions so the right person can help you.</p>
       <div id="questions"></div>
-      <button type="submit" id="btn2">Send my enquiry</button>
+      <button type="submit" class="btn" id="btn2">Send my enquiry</button>
       <div class="error" id="err2"></div>
     </form>
 
     <div id="step3" hidden>
       <div class="alert info" id="thanks"></div>
-      <button type="button" class="link" id="restart">Start a new enquiry</button>
+      <button type="button" class="btn-text" id="restart">Start a new enquiry</button>
     </div>
   </section>
 
   <!-- FIRM SIDE -->
   <section class="panel firm" id="firm">
-    <h2>What the firm sees</h2>
+    <span class="eyebrow">02 · Staff view</span>
+    <h3>What the firm sees</h3>
     <p class="sub">In a live deployment this is never shown to the client. It goes to the firm's intake sheet or case management system.</p>
     <div class="empty" id="firmEmpty">Submit an enquiry to see the AI triage and the fee-earner note appear here.</div>
     <div id="assessCard" hidden></div>
@@ -123,7 +165,10 @@
   </section>
 </main>
 
-<footer>Built by Shae McCarthy · AI-assisted intake for small law firms · Not legal advice</footer>
+<footer>
+  <span class="eyebrow">Built by Shae McCarthy</span>
+  <span class="eyebrow">AI-assisted intake for small law firms · Not legal advice</span>
+</footer>
 
 <script>
 const AREA_LABELS = {
