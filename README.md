@@ -11,7 +11,7 @@ This app does the first pass automatically:
 
 The client never gets legal advice from the AI. They get an acknowledgement telling them who will contact them and roughly when. Out-of-scope matters (criminal, immigration) are recognised and handled separately. If someone may be in danger, they're told to call 999.
 
-**Live demo:** _add your Vercel link here_ · **Demo video:** _add link_
+**Live demo:** https://law-firm-intake-two.vercel.app · **Demo video:** _add link_
 
 ![screenshot](docs/screenshot.png)
 
@@ -35,12 +35,16 @@ api/triage.js ──► Claude: fee-earner note (JSON) ──► Google Sheet (A
 
 `evals/cases.json` holds 26 test enquiries with the expected practice area and whether each is urgent. Some are clean, and some are messy and realistic, with typos, no obvious keywords, or a deadline buried mid-sentence. `npm run eval` scores the model. `npm run eval:mock` scores a keyword-matching baseline for comparison.
 
-| | Practice area | Urgent / not urgent | Urgent matters missed |
-|---|---|---|---|
-| Keyword baseline | 69% | 92% | 1 of 10 |
-| Claude | _run `npm run eval`_ | | |
+| | Practice area | Urgent / not urgent | Urgent matters missed | Messy enquiries (area) |
+|---|---|---|---|---|
+| Keyword baseline | 69% | 92% | 1 of 10 | 0 of 6 |
+| Claude (Sonnet 5.5) | **100%** | **100%** | **0 of 10** | **6 of 6** |
 
-The baseline gets every one of the clean cases right but **0 of 6** of the messy ones. That gap is what the model is for. The metric that matters most is *urgent matters missed*, because a false "urgent" costs a phone call but a missed one can cost a client their claim.
+Full results: [`evals/results-model.md`](evals/results-model.md) and [`evals/results-mock.md`](evals/results-mock.md).
+
+The baseline handles clean enquiries but none of the messy ones. The model gets all 26 right, including *"my nan left everything to her neighbour and we think he pushed her into it"*, which has no obvious keywords. The metric that matters most is *urgent matters missed*, because a false "urgent" costs a phone call but a missed one can cost a client their claim.
+
+A perfect score on 26 cases doesn't prove the system is perfect. It shows the test set is too small and too easy. The next step is a larger set of real, anonymised enquiries from a pilot firm, weighted towards borderline cases.
 
 ## Run it locally
 
