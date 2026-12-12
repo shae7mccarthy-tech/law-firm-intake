@@ -1,0 +1,15 @@
+{
+  "name": "law-firm-intake",
+  "version": "0.1.0",
+  "description": "AI enquiry triage for high-street law firms: classifies new enquiries, flags urgency, writes a fee-earner note and logs to Google Sheets.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "dev": "node server.js",
+    "eval": "node evals/run.js",
+    "eval:mock": "node evals/run.js --mock"
+  },
+  "author": "Shae McCarthy",
+  "license": "MIT"
+}

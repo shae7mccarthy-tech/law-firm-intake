@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Enquiry Triage — demo for a high-street law firm</title>
+<style>
+  :root {
+    --ink: #1c2430; --muted: #5d6877; --line: #dfe3e8; --bg: #f5f6f8; --card: #fff;
+    --brand: #1f3a5f; --brand-soft: #e8eef6;
+    --red: #b42318; --red-soft: #fdecea; --amber: #a15c00; --amber-soft: #fff4e0;
+    --green: #1e7a46; --green-soft: #e6f4ec; --grey-soft: #eef0f3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: var(--brand); color: #fff; padding: 18px 28px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  header span { opacity: .75; font-size: 13px; }
+  .demo-banner { background: var(--amber-soft); color: var(--amber); padding: 8px 28px; font-size: 13px; border-bottom: 1px solid #f1dfbd; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 24px 28px 48px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 22px 24px; }
+  .panel h2 { margin: 0 0 4px; font-size: 17px; }
+  .panel .sub { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+  .firm { background: #fbfcfd; }
+  .firm h2::before { content: "Staff view"; display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; background: var(--brand-soft); color: var(--brand); border-radius: 4px; padding: 2px 6px; margin-right: 8px; vertical-align: 2px; }
+  label { display: block; font-weight: 500; margin: 14px 0 5px; font-size: 14px; }
+  input[type=text], input[type=email], input[type=tel], textarea {
+    width: 100%; padding: 9px 11px; border: 1px solid #c9cfd6; border-radius: 6px; font: inherit; color: inherit; background: #fff;
+  }
+  textarea { min-height: 130px; resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: transparent; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .consent { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: 13px; color: var(--muted); }
+  .consent input { margin-top: 3px; }
+  button { margin-top: 18px; background: var(--brand); color: #fff; border: 0; border-radius: 6px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  button.link { background: none; color: var(--brand); padding: 0; margin: 0; font-weight: 500; text-decoration: underline; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 14px; }
+  .alert { border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-weight: 500; }
+  .alert.danger { background: var(--red-soft); color: var(--red); border: 1px solid #f5c2bd; }
+  .alert.info { background: var(--grey-soft); }
+  .error { color: var(--red); font-size: 14px; margin-top: 10px; }
+  .empty { color: var(--muted); border: 1px dashed var(--line); border-radius: 8px; padding: 28px; text-align: center; font-size: 14px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; background: #fff; }
+  .card h3 { margin: 0 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  .headline { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--grey-soft); }
+  .badge.area { background: var(--brand-soft); color: var(--brand); }
+  .badge.emergency, .badge.urgent { background: var(--red-soft); color: var(--red); }
+  .badge.standard { background: var(--amber-soft); color: var(--amber); }
+  .badge.low { background: var(--green-soft); color: var(--green); }
+  .field { margin: 10px 0 0; }
+  .field b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 3px; }
+  .field ul { margin: 0; padding-left: 18px; }
+  .flag { color: var(--red); }
+  .sheet-status { font-size: 13px; color: var(--muted); }
+  .sheet-status.ok { color: var(--green); }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 0 20px 30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="firmName">Harbour &amp; Co Solicitors</h1>
+  <span>AI enquiry triage: demo with a fictional firm</span>
+</header>
+<div class="demo-banner" id="demoBanner" hidden>
+  Demo mode: no API key is set, so a simple keyword matcher is standing in for the AI.
+</div>
+
+<main>
+  <!-- CLIENT SIDE -->
+  <section class="panel" id="client">
+    <h2>Tell us how we can help</h2>
+    <p class="sub">Takes about two minutes. A member of our team will get back to you.</p>
+
+    <div id="safety" class="alert danger" hidden></div>
+
+    <form id="step1">
+      <div class="row">
+        <div><label for="name">Your name</label><input id="name" type="text" required autocomplete="name"></div>
+        <div><label for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel"></div>
+      </div>
+      <label for="email">Email</label>
+      <input id="email" type="email" required autocomplete="email">
+      <label for="enquiry">What's happened? Tell us in your own words.</label>
+      <textarea id="enquiry" required placeholder="e.g. I was dismissed from my job last week after raising a complaint about my manager…"></textarea>
+      <label class="consent"><input type="checkbox" id="consent" required>
+        I understand this form does not give legal advice and that my details will be used to respond to my enquiry.</label>
+      <button type="submit" id="btn1">Continue</button>
+      <div class="error" id="err1"></div>
+      <p class="note">Sample enquiries to try:
+        <button type="button" class="link" data-sample="0">dismissal</button> ·
+        <button type="button" class="link" data-sample="1">house purchase</button> ·
+        <button type="button" class="link" data-sample="2">court claim</button> ·
+        <button type="button" class="link" data-sample="3">out of scope</button>
+      </p>
+    </form>
+
+    <form id="step2" hidden>
+      <p><strong>Thanks. A few quick questions so the right person can help you.</strong></p>
+      <div id="questions"></div>
+      <button type="submit" id="btn2">Send my enquiry</button>
+      <div class="error" id="err2"></div>
+    </form>
+
+    <div id="step3" hidden>
+      <div class="alert info" id="thanks"></div>
+      <button type="button" class="link" id="restart">Start a new enquiry</button>
+    </div>
+  </section>
+
+  <!-- FIRM SIDE -->
+  <section class="panel firm" id="firm">
+    <h2>What the firm sees</h2>
+    <p class="sub">In a live deployment this is never shown to the client. It goes to the firm's intake sheet or case management system.</p>
+    <div class="empty" id="firmEmpty">Submit an enquiry to see the AI triage and the fee-earner note appear here.</div>
+    <div id="assessCard" hidden></div>
+    <div id="summaryCard" hidden></div>
+  </section>
+</main>
+
+<footer>Built by Shae McCarthy · AI-assisted intake for small law firms · Not legal advice</footer>
+
+<script>
+const AREA_LABELS = {
+  conveyancing: "Conveyancing", family: "Family", wills_probate: "Wills & Probate",
+  employment: "Employment", personal_injury: "Personal Injury",
+  dispute_resolution: "Dispute Resolution", other: "Outside our services",
+};
+const SAMPLES = [
+  "I was dismissed from my job last Thursday after five years. They said it was about performance but it happened two weeks after I raised a grievance about my manager. I want to know if I can do anything about it.",
+  "We've had an offer accepted on our first home in Bridgend, £215,000, with a mortgage in principle from Nationwide. We need a solicitor for the purchase and would like a quote.",
+  "I got a claim form from a company called Westbay Supplies saying I owe them £8,400 for stock. I dispute it because half the order never arrived. The papers came about ten days ago.",
+  "My son has been arrested and is at Bridgend police station right now. They say he'll be interviewed this afternoon.",
+];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const list = (items, cls = "") => items && items.length ? `<ul>${items.map((i) => `<li class="${cls}">${esc(i)}</li>`).join("")}</ul>` : "<span class='sheet-status'>None</span>";
+
+let state = {};
+
+async function api(payload) {
+  const res = await fetch("/api/triage", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+  if (data.demo) $("demoBanner").hidden = false;
+  return data;
+}
+
+function busy(btn, on, label) {
+  btn.disabled = on;
+  btn.innerHTML = on ? `<span class="spinner"></span>${label}` : label;
+}
+
+document.querySelectorAll("[data-sample]").forEach((b) =>
+  b.addEventListener("click", () => {
+    $("enquiry").value = SAMPLES[b.dataset.sample];
+    if (!$("name").value) $("name").value = "Sam Jones";
+    if (!$("email").value) $("email").value = "sam.jones@example.com";
+  })
+);
+
+$("step1").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("err1").textContent = "";
+  state = {
+    contact: { name: $("name").value.trim(), email: $("email").value.trim(), phone: $("phone").value.trim() },
+    enquiry: $("enquiry").value.trim(),
+  };
+  busy($("btn1"), true, "Checking…");
+  try {
+    const { assessment } = await api({ action: "assess", enquiry: state.enquiry });
+    state.assessment = assessment;
+    renderAssessment(assessment);
+    if (assessment.safety_message) {
+      $("safety").textContent = assessment.safety_message;
+      $("safety").hidden = false;
+    }
+    const qs = assessment.follow_up_questions || [];
+    if (qs.length === 0 || assessment.out_of_scope) return submitFinal([]);
+    $("questions").innerHTML = qs.map((q, i) =>
+      `<label for="q${i}">${esc(q)}</label><input type="text" id="q${i}" data-q="${esc(q)}">`).join("");
+    $("step1").hidden = true;
+    $("step2").hidden = false;
+    $("q0").focus();
+  } catch (err) {
+    $("err1").textContent = err.message;
+  } finally {
+    busy($("btn1"), false, "Continue");
+  }
+});
+
+$("step2").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const answers = [...$("questions").querySelectorAll("input")].map((i) => ({ question: i.dataset.q, answer: i.value.trim() }));
+  submitFinal(answers);
+});
+
+async function submitFinal(answers) {
+  $("err2").textContent = "";
+  busy($("btn2"), true, "Sending…");
+  try {
+    const { summary, sheet } = await api({ action: "summarise", ...state, answers });
+    renderSummary(summary, sheet);
+    showThanks(summary);
+  } catch (err) {
+    $("err2").textContent = err.message;
+    $("err1").textContent = err.message;
+  } finally {
+    busy($("btn2"), false, "Send my enquiry");
+  }
+}
+
+function showThanks(summary) {
+  const first = esc(state.contact.name.split(" ")[0] || "there");
+  let msg;
+  if (summary.practice_area === "other") {
+    msg = `Thanks ${first}. This isn't an area we cover, but we've received your enquiry and will reply with details of someone who may be able to help.`;
+  } else if (summary.urgency === "urgent" || summary.urgency === "emergency") {
+    msg = `Thanks ${first}. We've marked your enquiry as a priority and someone from our ${esc(AREA_LABELS[summary.practice_area])} team will contact you as soon as possible.`;
+  } else {
+    msg = `Thanks ${first}. Someone from our ${esc(AREA_LABELS[summary.practice_area])} team will be in touch, usually within one working day.`;
+  }
+  $("thanks").innerHTML = msg;
+  $("step1").hidden = true;
+  $("step2").hidden = true;
+  $("step3").hidden = false;
+}
+
+function badges(area, urgency, confidence) {
+  return `<div class="badges">
+    <span class="badge area">${esc(AREA_LABELS[area] || area)}</span>
+    <span class="badge ${esc(urgency)}">${esc(urgency[0].toUpperCase() + urgency.slice(1))}</span>
+    ${confidence != null ? `<span class="badge">Confidence ${Math.round(confidence * 100)}%</span>` : ""}
+  </div>`;
+}
+
+function renderAssessment(a) {
+  $("firmEmpty").hidden = true;
+  $("summaryCard").hidden = true;
+  $("assessCard").innerHTML = `<div class="card">
+    <h3>1 · Live triage</h3>
+    ${badges(a.practice_area, a.urgency, a.confidence)}
+    ${a.urgency_reasons.length ? `<div class="field"><b>Why this urgency</b>${list(a.urgency_reasons)}</div>` : ""}
+    <div class="field"><b>Key facts so far</b>${list(a.key_facts)}</div>
+    <div class="field"><b>Still missing</b>${list(a.missing_info)}</div>
+  </div>`;
+  $("assessCard").hidden = false;
+}
+
+function renderSummary(s, sheet) {
+  const dates = s.key_dates.length
+    ? `<ul>${s.key_dates.map((d) => `<li><strong>${esc(d.date)}</strong> — ${esc(d.significance)}</li>`).join("")}</ul>`
+    : "<span class='sheet-status'>None given</span>";
+  const sheetLine = sheet?.logged
+    ? `<span class="sheet-status ok">✓ Logged to the firm's intake sheet</span>`
+    : `<span class="sheet-status">Intake sheet not connected (${esc(sheet?.reason || "n/a")})</span>`;
+  $("summaryCard").innerHTML = `<div class="card">
+    <h3>2 · Fee-earner note</h3>
+    <p class="headline">${esc(s.headline)}</p>
+    ${badges(s.practice_area, s.urgency)}
+    <div class="field"><b>Client</b>${esc(state.contact.name)} · ${esc(state.contact.email)}${state.contact.phone ? " · " + esc(state.contact.phone) : ""}</div>
+    <div class="field"><b>Other parties (conflict check)</b>${list(s.other_parties)}</div>
+    <div class="field"><b>Key facts</b>${list(s.key_facts)}</div>
+    <div class="field"><b>Key dates</b>${dates}</div>
+    <div class="field"><b>Risk flags</b>${list(s.risk_flags, "flag")}</div>
+    <div class="field"><b>Recommended next step</b>${esc(s.recommended_next_step)}</div>
+    <div class="field"><b>Questions for the first call</b>${list(s.questions_for_call)}</div>
+    <div class="field">${sheetLine}</div>
+  </div>`;
+  $("summaryCard").hidden = false;
+}
+
+$("restart").addEventListener("click", () => {
+  state = {};
+  ["step1"].forEach((id) => { $(id).reset(); $(id).hidden = false; });
+  $("step2").hidden = true; $("step3").hidden = true; $("safety").hidden = true;
+  $("assessCard").hidden = true; $("summaryCard").hidden = true; $("firmEmpty").hidden = false;
+});
+</script>
+</body>
+</html>
