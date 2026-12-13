@@ -28,9 +28,18 @@ http
       req.body = raw;
       return triage(req, res);
     }
-    if (req.url === "/" || req.url === "/index.html") {
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      return res.end(fs.readFileSync(path.join(root, "index.html")));
+    // Static files Vercel would serve. An explicit list, so nothing else in the folder is exposed.
+    const url = req.url.split("?")[0];
+    const files = {
+      "/": ["index.html", "text/html"],
+      "/index.html": ["index.html", "text/html"],
+      "/firm.html": ["firm.html", "text/html"],
+      "/firm": ["firm.html", "text/html"],
+      "/firm-shared.js": ["firm-shared.js", "text/javascript"],
+    };
+    if (files[url]) {
+      res.setHeader("Content-Type", `${files[url][1]}; charset=utf-8`);
+      return res.end(fs.readFileSync(path.join(root, files[url][0])));
     }
     res.statusCode = 404;
     res.end("Not found");

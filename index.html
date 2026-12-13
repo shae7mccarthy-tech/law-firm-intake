@@ -105,6 +105,11 @@
   .working { color: var(--muted); font-size: 14px; }
   .working .spinner { border-color: rgba(23,26,24,.2); border-top-color: var(--ink); }
 
+  .nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .navlink { font: 500 13px/1 var(--sans); color: var(--ink); text-decoration: none; border: 1px solid var(--line); padding: 9px 12px; border-radius: 4px; background: var(--card, #fff); }
+  .navlink:hover { border-color: var(--ink); }
+  .after-link { display: inline-block; margin-top: 14px; font: 500 14px/1.3 var(--sans); color: var(--ink); }
+
   footer { max-width: 1200px; margin: 0 auto; padding: 22px 32px 40px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   footer a { color: inherit; }
 </style>
@@ -112,7 +117,7 @@
 <body>
 <header>
   <h1 id="firmName">Harbour &amp; Co Solicitors</h1>
-  <span class="eyebrow">Intake demo · fictional firm</span>
+  <nav class="nav"><span class="eyebrow">Intake demo · fictional firm</span><a class="navlink" href="/firm.html">Back office: diary, matters, inbox →</a></nav>
 </header>
 <div class="demo-banner" id="demoBanner" hidden>
   Demo mode: no API key is set, so a simple keyword matcher is standing in for the AI.
@@ -166,6 +171,7 @@
 
     <div id="step3" hidden>
       <div class="alert info" id="thanks"></div>
+      <a class="after-link" href="/firm.html">See it in the firm's diary and inbox →</a><br>
       <button type="button" class="btn-text" id="restart">Start a new enquiry</button>
     </div>
   </section>
@@ -187,12 +193,8 @@
   <span class="eyebrow">AI-assisted intake for small law firms · Not legal advice</span>
 </footer>
 
+<script src="/firm-shared.js"></script>
 <script>
-const AREA_LABELS = {
-  conveyancing: "Conveyancing", family: "Family", wills_probate: "Wills & Probate",
-  employment: "Employment", personal_injury: "Personal Injury",
-  dispute_resolution: "Dispute Resolution", other: "Outside our services",
-};
 const SAMPLES = [
   "I was dismissed from my job last Thursday after five years. They said it was about performance but it happened two weeks after I raised a grievance about my manager. I want to know if I can do anything about it.",
   "We've had an offer accepted on our first home in Bridgend, £215,000, with a mortgage in principle from Nationwide. We need a solicitor for the purchase and would like a quote.",
@@ -201,20 +203,23 @@ const SAMPLES = [
 ];
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const list = (items, cls = "") => items && items.length ? `<ul>${items.map((i) => `<li class="${cls}">${esc(i)}</li>`).join("")}</ul>` : "<span class='sheet-status'>None</span>";
 
 let state = {};
 
 async function api(payload) {
-  const res = await fetch("/api/triage", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+  const data = await firmApi(payload);
   if (data.demo) $("demoBanner").hidden = false;
   return data;
 }
+
+// Load this visitor's simulated firm and make sure its diary has this week's hearings in it.
+let firmStore = FirmStore.load();
+api({ action: "firm" }).then(({ firm, window }) => {
+  firmStore = FirmStore.ensureSeed(FirmStore.load(), window);
+  FirmStore.save(firmStore);
+  if (firm?.name) $("firmName").textContent = firm.name;
+}).catch(() => {});
 
 function busy(btn, on, label) {
   btn.disabled = on;
@@ -246,7 +251,7 @@ $("step1").addEventListener("submit", async (e) => {
       $("safety").hidden = false;
     }
     const qs = assessment.follow_up_questions || [];
-    if (qs.length === 0 || assessment.out_of_scope) return submitFinal([]);
+    if (qs.length === 0 || assessment.out_of_scope) return await submitFinal([]);
     $("questions").innerHTML = qs.map((q, i) =>
       `<label for="q${i}">${esc(q)}</label><input type="text" id="q${i}" data-q="${esc(q)}">`).join("");
     $("step1").hidden = true;
@@ -268,14 +273,17 @@ $("step2").addEventListener("submit", async (e) => {
 async function submitFinal(answers) {
   $("err2").textContent = "";
   busy($("btn2"), true, "Sending…");
+  $("agentCard").innerHTML = `<div class="card"><h3>2 · Note and agent</h3><div class="working"><span class="spinner"></span>Writing the fee-earner note, then the agent checks conflicts, the diary and who needs to know…</div></div>`;
+  $("agentCard").hidden = false;
   try {
-    const { summary } = await api({ action: "summarise", ...state, answers });
+    firmStore = FirmStore.load();
+    const { summary, agent } = await api({
+      action: "submit", enquiry: state.enquiry, contact: state.contact, answers,
+      assessment: state.assessment, diary: FirmStore.diaryPayload(firmStore),
+    });
+    FirmStore.record(firmStore, { contact: state.contact, enquiry: state.enquiry, summary, agent });
+    FirmStore.save(firmStore);
     renderSummary(summary);
-    state.summary = summary;
-    state.answers = answers;
-    $("agentCard").innerHTML = `<div class="card"><h3>3 · Agent actions</h3><div class="working"><span class="spinner"></span>Agent working: checking conflicts, the diary and who needs to know…</div></div>`;
-    $("agentCard").hidden = false;
-    const { agent } = await api({ action: "act", enquiry: state.enquiry, contact: state.contact, answers, summary });
     renderAgent(agent);
     showThanks(summary, agent);
   } catch (err) {
@@ -347,58 +355,13 @@ function renderSummary(s) {
   $("summaryCard").hidden = false;
 }
 
-const TEMPLATE_LABELS = {
-  acknowledgement_standard: "acknowledgement", acknowledgement_priority: "priority acknowledgement",
-  booking_confirmation: "booking confirmation", request_documents: "documents to bring", out_of_scope_referral: "referral elsewhere",
-};
-const STATUS_LABELS = { consultation_booked: "consultation booked", awaiting_callback: "awaiting callback", referred_elsewhere: "referred elsewhere", escalated: "escalated to a person" };
-
-function describeStep(t) {
-  const r = t.result || {};
-  if (r.refused || r.ok === false) return { what: stepTitle(t.tool), detail: `Blocked by guardrail: ${r.error}`, cls: "refused", icon: "✕" };
-  switch (t.tool) {
-    case "check_conflicts":
-      return r.status === "possible_conflict"
-        ? { what: "Conflict check", detail: `Possible conflict: ${r.matches.map((m) => `${m.record}. ${m.why}`).join(" ")}`, cls: "stop", icon: "!" }
-        : { what: "Conflict check", detail: `Clear. Checked ${r.names_checked.join(", ")}.${r.notes?.length ? " Note: " + r.notes.join(" ") : ""}` };
-    case "get_available_slots":
-      return { what: "Checked the diary", detail: r.slots.length ? `${r.slots.length} free slots, earliest ${r.slots[0].label}.` : "No free slots." };
-    case "book_consultation":
-      return { what: "Booked a consultation", detail: `${r.booking.label} · ref ${r.booking.booking_id}` };
-    case "send_client_message":
-      return { what: "Emailed the client", detail: `Template: ${TEMPLATE_LABELS[r.template] || r.template} · ${r.delivery}` };
-    case "alert_fee_earner":
-      return { what: `Alerted ${r.alerted}`, detail: t.input.reason };
-    case "create_matter":
-      return { what: "Recorded the matter", detail: `Status: ${STATUS_LABELS[r.status] || r.status} · intake sheet: ${r.logged_to_sheet}` };
-    case "escalate_to_human":
-      return { what: `Escalated to ${r.escalated_to}`, detail: t.input.reason, cls: "stop", icon: "!" };
-    case "finish":
-      return { what: "Finished", detail: t.input.staff_summary };
-    default:
-      return { what: t.tool, detail: JSON.stringify(r) };
-  }
-}
-const stepTitle = (tool) => ({ check_conflicts: "Conflict check", get_available_slots: "Diary", book_consultation: "Booking", send_client_message: "Client email", alert_fee_earner: "Alert", create_matter: "Record matter", escalate_to_human: "Escalation", finish: "Finish", model_error: "AI error" }[tool] || tool);
-
 function renderAgent(a) {
-  const outcome = {
-    booked: `Consultation booked for ${esc(a.booking?.label)}`,
-    escalated: "Stopped and handed to a person",
-    referred: "Referred elsewhere",
-    awaiting_callback: "Awaiting a call back",
-  }[a.outcome];
-  const steps = a.trail.map((t, i) => {
-    const d = describeStep(t);
-    const tag = t.by === "safety-net" ? `<span class="tag">Safety net</span>` : "";
-    return `<li class="${d.cls || ""}"><span class="dot">${d.icon || i + 1}</span><div><div class="what">${esc(d.what)}${tag}</div><div class="detail">${esc(d.detail)}</div></div></li>`;
-  }).join("");
   const emails = a.client_messages.map((m) => `<div class="email"><strong>${esc(m.subject)}</strong>${esc(m.text)}</div>`).join("");
   $("agentCard").innerHTML = `<div class="card">
     <h3>3 · Agent actions</h3>
-    <p class="agent-outcome">${outcome}</p>
+    <p class="agent-outcome">${outcomeHeadline(a)}</p>
     <span class="sheet-status">Each step below was chosen by the agent. Anything marked "safety net" was done by code because the agent missed it.</span>
-    <ol class="steps">${steps}</ol>
+    ${renderSteps(a.trail)}
     ${emails ? `<div class="field"><b>What the client received</b>${emails}</div>` : ""}
   </div>`;
   $("agentCard").hidden = false;

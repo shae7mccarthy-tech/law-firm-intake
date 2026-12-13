@@ -40,7 +40,27 @@ The prompt tells the agent the rules, but a prompt can be ignored. Each tool enf
 - **Emergencies never go in the diary.** They go to a person.
 - **A safety net runs after every run.** If the agent stopped early or the AI API failed, code makes sure the conflict check ran, urgent matters were alerted, the client was acknowledged and the matter was recorded. Anything it does is marked "safety net" in the staff view and counted in the evals, so a gap in the agent's behaviour is visible rather than hidden.
 
+- **The record has to match reality.** The matter can't be logged as "consultation booked" unless something was actually booked.
+- **Hosting time limit.** Vercel stops a function at 60 seconds. The agent works to a 50-second budget, and if it runs short, it stops and lets the safety net finish, so a slow run never ends with nothing recorded.
+
 Every action goes into an audit trail, shown in the staff view.
+
+## The back office: a simulated firm
+
+[`/firm.html`](firm.html) is the firm's side of the system:
+
+- **Diary.** A week of consultation slots for each department, already holding hearings, completions and meetings. It skips weekends and bank holidays. You can block out time, and the agent has to book around it.
+- **Matters.** Every enquiry, with its outcome and the agent's full audit trail.
+- **Inbox.** Every email the agent sent: alerts and escalations to staff, and confirmations and referrals to clients.
+- **Simulate.** Sends a morning of 11 realistic enquiries through the whole system, one after another, and you watch the diary fill up. The mix is deliberate:
+  - two real conflicts (acting against an existing client, and an enquirer who is the other side on a live matter)
+  - one that only looks like a conflict
+  - an emergency
+  - two matters the firm doesn't handle
+
+Each visitor gets their own firm, saved in their browser. It's sent with each enquiry so the agent sees the current diary. That keeps the public demo free of a database, and nobody shares or overwrites anyone else's diary.
+
+![back office diary](docs/screenshot-firm.png)
 
 ## How it works
 
@@ -49,17 +69,18 @@ Browser (index.html)
    │  POST /api/triage {action: "assess"}
    ▼
 api/triage.js ──► Claude: classify, set urgency, write follow-up questions (JSON)
-   │  POST /api/triage {action: "summarise"}
-   ▼
+   │  POST /api/triage {action: "submit", answers, diary}      (one request, so nothing is lost
+   ▼                                                            if the visitor closes the tab)
 api/triage.js ──► Claude: fee-earner note (JSON)
-   │  POST /api/triage {action: "act"}
-   ▼
-lib/agent.js ──► Claude + tools, in a loop ──► conflict check, diary, emails, Google Sheet
-              └► safety net (deterministic checks after the loop)
+              └► lib/agent.js ──► Claude + tools, in a loop ──► conflict check, diary, emails, Google Sheet
+                               └► safety net (deterministic checks after the loop)
+
+Back office (firm.html) ──► {action: "simulate"} runs assess + submit for each enquiry in a scripted morning
 ```
 
 - **Structured output.** Both prompts ask for JSON in a fixed shape. `lib/triage.js` then validates and normalises whatever comes back, so a bad response can't break the page.
 - **Secrets stay server-side.** The API key and the Sheet webhook are only on the server, and the webhook checks a shared secret.
+- **Retries.** A temporarily busy API (429/529) gets one retry before anything is treated as a failure.
 - **No dependencies.** It's plain Node 18+ and plain HTML/JS, so nothing needs installing.
 
 ## Evaluation
@@ -79,7 +100,16 @@ Full results: [`evals/results-model.md`](evals/results-model.md) and [`evals/res
 
 The rule-based demo agent scores 10/10 (`npm run eval:agent:mock`). That's by design: the conflict logic and guardrails are deterministic code, so even a simple planner can't get the safety-critical parts wrong. The model adds what the rules can't, such as reading a messy note, deciding which documents would help the first call, and writing a useful alert. The number to watch in the model run is how often the safety net fires.
 
-`npm test` runs 9 guardrail tests offline. A scripted "model" deliberately tries to break the rules, for example booking before the conflict check, booking through a conflict, writing free text to the client, putting an emergency in the diary, or stopping halfway. The tests check that the code stops each one.
+`npm test` runs 16 guardrail tests offline. In each one, a scripted "model" deliberately tries to break a rule, and the test checks that the code stops it. They cover:
+
+- booking before the conflict check, or through a conflict
+- writing free text to the client
+- putting an emergency in the diary
+- stopping halfway, or the AI API failing
+- recording a status that didn't happen
+- alerting or escalating twice
+- running out of time
+- booking on bank holidays or over blocked-out time
 
 The baseline handles clean enquiries but none of the messy ones. The model gets all 26 right, including *"my nan left everything to her neighbour and we think he pushed her into it"*, which has no obvious keywords. The metric that matters most is *urgent matters missed*, because a false "urgent" costs a phone call but a missed one can cost a client their claim.
 
@@ -108,8 +138,8 @@ Without an API key it runs in **demo mode**, using the keyword baseline so you c
 - **Data protection.** Enquiries contain personal and sometimes special category data, and they're sent to an AI provider. A real firm would need a data processing agreement with the provider, an updated privacy notice, a retention policy and a DPIA.
 - **SRA obligations.** The firm stays responsible for client care and supervision. The note is a starting point for a fee earner, not a substitute for one. Limitation dates are flagged *to verify*, never calculated as fact.
 - **Conflict checks.** The agent screens against a small fictional list in `lib/firm.js`. A real firm would connect its case management system, and a person still confirms any hit, as the agent escalates rather than deciding.
-- **Demo adapters.** The diary (`lib/calendar.js`) is in memory and resets on restart. Emails are simulated unless `RESEND_API_KEY` is set. Both are built to be swapped for Google Calendar / Cal.com and the firm's own email without changing the agent.
-- **Trusting the browser.** For the demo, the browser sends the fee-earner note back for the agent step. In production the note would be stored server-side and never accepted from the client.
+- **Demo adapters.** The diary (`lib/calendar.js`) is each visitor's simulated diary, kept in their browser. Emails are simulated unless `RESEND_API_KEY` is set. Both are built to be swapped for Google Calendar / Cal.com and the firm's own email without changing the agent.
+- **Bank holidays** are a fixed list for England and Wales up to the end of 2027, taken from GOV.UK. A real deployment would read GOV.UK's feed.
 - **Abuse.** There is a basic per-IP rate limit, but it lives in memory, so it resets whenever the server restarts. A live deployment would need a persistent limit (e.g. Redis) and a CAPTCHA.
 
 ## Next steps

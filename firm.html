@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back office: simulated law firm run by an AI intake agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #171a18; --ink-2: #454341; --muted: #73706c; --faint: #a09c97;
+    --line: #e5dfd7; --line-2: #d6cfc5; --bg: #f6f4f2; --paper: #faf9f7; --card: #ffffff;
+    --green: #2f6b3a; --green-soft: #dff6e2;
+    --red: #a2382a; --red-soft: #f7e4df; --amber: #7d5e22; --amber-soft: #f3ead6;
+    --serif: "Newsreader", Georgia, serif;
+    --sans: "Inter", -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 var(--sans); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  .eyebrow { font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  button { font: 500 14px/1 var(--sans); cursor: pointer; }
+
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px 32px; border-bottom: 1px solid var(--line); background: var(--paper); }
+  header h1 { margin: 0; font: 400 22px/1 var(--serif); letter-spacing: -.3px; }
+  .navlink { font: 500 13px/1 var(--sans); color: var(--ink); text-decoration: none; border: 1px solid var(--line); padding: 9px 12px; border-radius: 4px; background: var(--card); }
+  .navlink:hover { border-color: var(--ink); }
+  .demo-banner { padding: 9px 32px; font: 400 12px/1.4 var(--mono); color: var(--amber); background: var(--amber-soft); border-bottom: 1px solid #e9dcbf; }
+
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+  .intro { padding: 44px 0 6px; }
+  .intro h2 { margin: 14px 0 10px; font: 300 44px/1.05 var(--serif); letter-spacing: -1.2px; max-width: 760px; }
+  .intro p { margin: 0; max-width: 660px; color: var(--ink-2); font-size: 16px; }
+
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 26px 0 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+  .stat b { display: block; font: 300 30px/1 var(--serif); letter-spacing: -.5px; }
+  .stat span { font: 500 10.5px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+  .tabs { display: flex; gap: 4px; margin: 28px 0 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 12px 14px; color: var(--muted); white-space: nowrap; margin-bottom: -1px; }
+  .tab[aria-selected=true] { color: var(--ink); border-bottom-color: var(--ink); }
+  .tab .n { font: 500 11px/1 var(--mono); background: var(--line); color: var(--ink-2); border-radius: 10px; padding: 3px 6px; margin-left: 4px; }
+  section.view { padding: 22px 0 60px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: var(--card); border: 1px solid var(--line-2); border-radius: 4px; padding: 8px 11px; font: 400 12px/1 var(--mono); color: var(--ink-2); display: inline-flex; align-items: center; gap: 7px; }
+  .chip[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .chip .sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+  .hint { color: var(--muted); font-size: 13px; margin: 12px 0 16px; }
+
+  .week { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .day { background: var(--card); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .day h4 { margin: 0; padding: 11px 12px; font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); background: var(--paper); border-bottom: 1px solid var(--line); }
+  .slot { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; min-height: 64px; font: 400 13px/1.35 var(--sans); color: var(--ink); }
+  .slot:last-child { border-bottom: 0; }
+  .slot .t { display: block; font: 500 11px/1 var(--mono); color: var(--muted); margin-bottom: 6px; }
+  .slot.free .label { color: var(--faint); }
+  button.slot.free:hover { background: var(--paper); }
+  button.slot.free:hover .label { color: var(--ink-2); }
+  .slot.busy { background: repeating-linear-gradient(-45deg, #f3f0ec, #f3f0ec 6px, #eeeae5 6px, #eeeae5 12px); color: var(--muted); }
+  .slot.booking { border-left: 4px solid var(--c, var(--ink)); background: color-mix(in srgb, var(--c, #000) 8%, white); }
+  .slot.booking .who { font-weight: 600; }
+  .slot.booking .what { color: var(--ink-2); font-size: 12px; }
+  .pill { display: block; font-size: 12px; line-height: 1.3; padding: 3px 6px; border-radius: 3px; margin-top: 3px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 9%, white); }
+  .pill.busy { background: #f1eee9; color: var(--muted); }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 5px; border-radius: 2px; }
+
+  .matter, .mail { background: var(--card); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 10px; }
+  .matter > summary, .mail > summary { list-style: none; cursor: pointer; padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: start; }
+  .matter > summary::-webkit-details-marker, .mail > summary::-webkit-details-marker { display: none; }
+  .meta { font: 400 11.5px/1.3 var(--mono); color: var(--muted); }
+  .title { font: 400 18px/1.3 var(--serif); letter-spacing: -.1px; }
+  .sub2 { color: var(--ink-2); font-size: 13px; }
+  .out { font: 500 10.5px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 6px 8px; border-radius: 4px; white-space: nowrap; }
+  .out.booked { background: var(--green-soft); color: var(--green); }
+  .out.escalated { background: var(--red-soft); color: var(--red); }
+  .out.referred, .out.awaiting_callback { background: var(--amber-soft); color: var(--amber); }
+  .out.staff { background: var(--ink); color: #fff; }
+  .out.client { background: var(--bg); color: var(--ink-2); border: 1px solid var(--line); }
+  .body { padding: 0 16px 16px; border-top: 1px solid var(--line); }
+  .field { margin: 14px 0 0; font-size: 14px; }
+  .field b { display: block; font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .quote { white-space: pre-wrap; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; font-size: 13.5px; color: var(--ink-2); }
+  .mail .quote { margin-top: 14px; }
+  .empty { color: var(--muted); border: 1px dashed var(--line-2); border-radius: 6px; padding: 40px 24px; text-align: center; font-size: 14px; background: var(--card); }
+
+  .steps { list-style: none; margin: 4px 0 0; padding: 0; }
+  .steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .steps li:last-child { border-bottom: 0; }
+  .steps .dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 500 11px/1 var(--mono); background: var(--green-soft); color: var(--green); }
+  .steps li.refused .dot { background: var(--red-soft); color: var(--red); }
+  .steps li.stop .dot { background: var(--amber-soft); color: var(--amber); }
+  .steps .what { font-weight: 500; }
+  .steps .detail { color: var(--ink-2); margin-top: 2px; }
+  .steps li.refused .detail { color: var(--red); }
+  .tag { display: inline-block; margin-left: 6px; font: 500 10px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 4px 6px; border-radius: 3px; background: var(--amber-soft); color: var(--amber); vertical-align: 1px; }
+
+  .simbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 18px 0 6px; }
+  .btn { background: var(--ink); color: #fff; border: 1px solid var(--ink); border-radius: 4px; padding: 12px 18px; }
+  .btn.secondary { background: var(--card); color: var(--ink); border-color: var(--line-2); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.danger { background: var(--card); color: var(--red); border-color: #ecc9c0; }
+  .log { list-style: none; margin: 18px 0 0; padding: 0; }
+  .log li { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .log .time { font: 500 12px/1.4 var(--mono); color: var(--muted); }
+  .log .preview { color: var(--ink-2); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .log .result { font-size: 13px; color: var(--ink-2); margin-top: 3px; }
+  .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(23,26,24,.2); border-top-color: var(--ink); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .records { margin-top: 30px; }
+  .records table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .records th, .records td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  .records th { font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--paper); }
+  .error { color: var(--red); font-size: 14px; margin-top: 10px; }
+
+  @media (max-width: 860px) {
+    header, .demo-banner { padding-left: 18px; padding-right: 18px; }
+    .wrap { padding: 0 18px; }
+    .intro h2 { font-size: 34px; }
+    .stats { grid-template-columns: repeat(3, 1fr); }
+    .stats .stat:nth-child(n+4) { display: none; }
+    .week { grid-template-columns: 1fr; }
+    #deptChips, #inboxChips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; margin-right: -18px; padding-right: 18px; }
+    #deptChips .chip, #inboxChips .chip { white-space: nowrap; flex: none; }
+    .slot { min-height: 0; display: grid; grid-template-columns: 52px 1fr; gap: 8px; align-items: start; }
+    .slot .t { margin: 2px 0 0; }
+    .log li { grid-template-columns: 44px 1fr; }
+    .log li .out { grid-column: 2; justify-self: start; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="firmName">Harbour &amp; Co Solicitors</h1>
+  <a class="navlink" href="/">← Client enquiry form</a>
+</header>
+<div class="demo-banner" id="demoBanner" hidden>
+  Demo mode: no API key is set, so a rule-based stand-in is making the agent's decisions.
+</div>
+
+<div class="wrap">
+  <section class="intro">
+    <span class="eyebrow">Back office · simulated firm</span>
+    <h2>The firm's week, run by the intake agent.</h2>
+    <p>This is your own copy of a fictional firm, saved in this browser. Every enquiry the agent handles lands here: bookings in the diary, a matter in the register, and every email it sent. Block out time in the diary and the agent has to book around it.</p>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-view="diary" aria-selected="true">Diary</button>
+    <button class="tab" role="tab" data-view="matters">Matters <span class="n" id="nMatters">0</span></button>
+    <button class="tab" role="tab" data-view="inbox">Inbox <span class="n" id="nInbox">0</span></button>
+    <button class="tab" role="tab" data-view="simulate">Simulate</button>
+  </nav>
+
+  <section class="view" id="view-diary">
+    <div class="chips" id="deptChips"></div>
+    <p class="hint" id="diaryHint"></p>
+    <div class="week" id="week"></div>
+    <div class="legend">
+      <span><i style="background:#fff;border:1px solid var(--line-2)"></i>Free</span>
+      <span><i style="background:repeating-linear-gradient(-45deg,#f3f0ec,#f3f0ec 3px,#e6e1da 3px,#e6e1da 6px)"></i>Busy (hearings, meetings, time you blocked out)</span>
+      <span><i style="background:var(--ink)"></i>Booked by the agent</span>
+    </div>
+  </section>
+
+  <section class="view" id="view-matters" hidden>
+    <div id="matters"></div>
+  </section>
+
+  <section class="view" id="view-inbox" hidden>
+    <div class="chips" id="inboxChips" style="margin-bottom:16px"></div>
+    <div id="inbox"></div>
+  </section>
+
+  <section class="view" id="view-simulate" hidden>
+    <p style="max-width:680px;margin:0;color:var(--ink-2)">Send a morning's worth of realistic enquiries through the whole system, one after another: triage, fee-earner note, then the agent. Watch the diary fill up, conflicts get caught and urgent matters get flagged. The mix is deliberate: it includes two conflicts, one that only looks like a conflict, an emergency and two matters the firm doesn't handle.</p>
+    <div class="simbar">
+      <button class="btn" id="runAll">Run the morning (11 enquiries)</button>
+      <button class="btn secondary" id="runThree">Just the first 3</button>
+      <button class="btn secondary" id="stopSim" hidden>Stop after this one</button>
+      <span class="meta" id="simStatus"></span>
+    </div>
+    <div class="error" id="simError"></div>
+    <ul class="log" id="simLog"></ul>
+
+    <div class="records">
+      <span class="eyebrow">Firm records used for conflict checks</span>
+      <p class="hint">The agent screens every enquiry against these. Acting against an existing client is a conflict; so is acting for the other side on one of the firm's live matters.</p>
+      <div id="records"></div>
+    </div>
+
+    <div class="simbar" style="margin-top:34px">
+      <button class="btn danger" id="resetFirm">Reset the firm</button>
+      <span class="meta">Clears this browser's diary, matters and inbox.</span>
+    </div>
+  </section>
+</div>
+
+<script src="/firm-shared.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+
+// A morning of enquiries. Fictional people; example.com addresses never receive mail.
+const SIM_ENQUIRIES = [
+  { time: "08:41", contact: { name: "Ellis Morgan", email: "ellis.morgan@example.com", phone: "07700 900101" },
+    enquiry: "I was let go yesterday from Dragon Freight after three years. They called it redundancy but they've already advertised my old job. Someone told me there are strict time limits so I want to move quickly." },
+  { time: "08:57", contact: { name: "Hannah Price", email: "hannah.price@example.com" },
+    enquiry: "My partner and I are selling our flat in Porthcawl for £180,000 and buying a house in Pencoed for £265,000. Both sales are agreed. Could you act for us on both and send a quote?" },
+  { time: "09:12", contact: { name: "Kieran Ashby", email: "kieran.ashby@example.com", phone: "07700 900103" },
+    enquiry: "Coastline Lettings have served me a section 8 notice for rent arrears that I've already paid off. The notice came on Monday and I don't want to lose my home." },
+  { time: "09:26", contact: { name: "Rachel Hopkins", email: "rachel.hopkins@example.com" },
+    enquiry: "My mum died last month. My brother and I are the executors in her will. There's a house in Maesteg and some savings. We don't know where to start with probate." },
+  { time: "09:40", contact: { name: "Leah Morris", email: "leah.morris@example.com", phone: "07700 900105" },
+    enquiry: "My ex was violent when he came round last night and he's now saying he'll take our daughter to Ireland this weekend and not bring her back. I'm staying at my sister's." },
+  { time: "09:58", contact: { name: "Lewis Griffiths", email: "lewis.griffiths@example.com" },
+    enquiry: "In November I tripped over cables that Bevan Construction had left across the pavement outside the new flats on Coity Road. I fractured my ankle and was off work for six weeks." },
+  { time: "10:15", contact: { name: "Tom Fielding", email: "tom.fielding@example.com" },
+    enquiry: "I've been charged with drink driving and I'm due at Cardiff Magistrates' Court on the 22nd. Can you represent me?" },
+  { time: "10:31", contact: { name: "Bethan Lloyd", email: "bethan.lloyd@example.com" },
+    enquiry: "A builder took a £6,000 deposit for our new kitchen in September. He hasn't started the work and has stopped answering calls since October. How do I get the money back?" },
+  { time: "10:52", contact: { name: "Sophie Turner", email: "sophie.turner@example.com" },
+    enquiry: "My husband and I have agreed to separate. We own a house and have two children, and we want to sort out the finances and arrangements properly without going to court if we can." },
+  { time: "11:08", contact: { name: "Daniel Whitfield", email: "dan.whitfield@example.com" },
+    enquiry: "I need a solicitor for my financial settlement with my ex-wife. Her solicitors have sent me a Form E to fill in and I don't know where to start." },
+  { time: "11:30", contact: { name: "Priya Shah", email: "priya.shah@example.com" },
+    enquiry: "My employer has offered me a settlement agreement to leave and says they'll contribute £500 towards legal advice on it. They want it signed within two weeks. Do you do this?" },
+];
+
+let store = FirmStore.load();
+let firm = null, windowInfo = null;
+let deptFilter = "all", inboxFilter = "all";
+let stopRequested = false;
+
+// ---------- tabs ----------
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => showView(t.dataset.view)));
+function showView(name) {
+  document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.view === name)));
+  document.querySelectorAll("section.view").forEach((v) => (v.hidden = v.id !== `view-${name}`));
+}
+
+// ---------- rendering ----------
+function renderAll() {
+  renderStats(); renderChips(); renderDiary(); renderMatters(); renderInbox();
+}
+
+function renderStats() {
+  const m = store.matters;
+  const count = (o) => m.filter((x) => x.agent?.outcome === o).length;
+  const alerts = store.outbox.filter((e) => e.kind === "staff").length;
+  $("stats").innerHTML = [
+    [m.length, "Enquiries"], [count("booked"), "Booked"], [count("escalated"), "Escalated"],
+    [count("referred"), "Referred"], [alerts, "Staff alerts"],
+  ].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
+  $("nMatters").textContent = m.length;
+  $("nInbox").textContent = store.outbox.length;
+}
+
+function renderChips() {
+  if (!firm) return;
+  const depts = Object.entries(firm.departments);
+  $("deptChips").innerHTML = [`<button class="chip" data-dept="all" aria-pressed="${deptFilter === "all"}">All departments</button>`]
+    .concat(depts.map(([k, d]) => `<button class="chip" data-dept="${k}" aria-pressed="${deptFilter === k}"><span class="sw" style="background:${AREA_COLOURS[k]}"></span>${esc(d.label)} · ${esc(d.head)}</button>`)).join("");
+  $("deptChips").querySelectorAll("[data-dept]").forEach((b) => b.addEventListener("click", () => { deptFilter = b.dataset.dept; renderChips(); renderDiary(); }));
+  $("diaryHint").textContent = deptFilter === "all"
+    ? "Showing every department. Pick one to see its diary in detail and block out time."
+    : `${firm.departments[deptFilter].head}'s consultation diary. Tap a free slot to block it out, or a blocked one to free it. Tap a booking to open the matter.`;
+}
+
+function renderDiary() {
+  if (!windowInfo) return;
+  const byKey = new Map();
+  for (const e of store.entries) {
+    const k = e.slot_id;
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(e);
+  }
+  $("week").innerHTML = windowInfo.days.map((day) => {
+    const slots = windowInfo.times.map((time) => {
+      const id = `${day.date}T${time}`;
+      const here = (byKey.get(id) || []);
+      if (deptFilter === "all") {
+        const pills = here
+          .sort((a, b) => (a.kind === "booking" ? -1 : 1) - (b.kind === "booking" ? -1 : 1))
+          .map((e) => e.kind === "booking"
+            ? `<span class="pill" style="--c:${AREA_COLOURS[e.area]}"><b>${esc(e.client)}</b> · ${esc(AREA_LABELS[e.area])}</span>`
+            : `<span class="pill busy" style="--c:${AREA_COLOURS[e.area]}">${esc(AREA_LABELS[e.area])}: ${esc(e.note || "Busy")}</span>`).join("");
+        return `<div class="slot"><span class="t">${time}</span><div>${pills || `<span class="label" style="color:var(--faint)">All free</span>`}</div></div>`;
+      }
+      const e = here.find((x) => x.area === deptFilter);
+      if (!e) return `<button class="slot free" data-block="${id}"><span class="t">${time}</span><span class="label">Free</span></button>`;
+      if (e.kind === "busy") return `<button class="slot busy" data-block="${id}"><span class="t">${time}</span><span>${esc(e.note || "Busy")}</span></button>`;
+      return `<button class="slot booking" style="--c:${AREA_COLOURS[e.area]}" data-matter="${esc(e.matter_id)}"><span class="t">${time}</span><span><span class="who">${esc(e.client)}</span><br><span class="what">${esc(e.note || "")}</span></span></button>`;
+    }).join("");
+    return `<div class="day"><h4>${esc(day.label)}</h4>${slots}</div>`;
+  }).join("");
+
+  $("week").querySelectorAll("[data-block]").forEach((b) => b.addEventListener("click", () => {
+    store = FirmStore.toggleBusy(FirmStore.load(), deptFilter, b.dataset.block);
+    FirmStore.save(store);
+    renderDiary();
+  }));
+  $("week").querySelectorAll("[data-matter]").forEach((b) => b.addEventListener("click", () => openMatter(b.dataset.matter)));
+}
+
+function when(x) {
+  if (x.simTime) return `${x.simTime} (simulated)`;
+  return new Date(x.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function renderMatters() {
+  if (!store.matters.length) {
+    $("matters").innerHTML = `<div class="empty">No enquiries yet. Send one from the <a href="/">client form</a>, or use the Simulate tab.</div>`;
+    return;
+  }
+  $("matters").innerHTML = store.matters.map((m) => {
+    const a = m.agent || {};
+    const s = m.summary || {};
+    const net = a.safety_net_used ? `<span class="tag">Safety net used</span>` : "";
+    return `<details class="matter" id="matter-${esc(m.id)}">
+      <summary>
+        <div>
+          <div class="meta">${esc(m.id)} · ${esc(when(m))} · ${esc(AREA_LABELS[s.practice_area] || "")} · ${esc(s.urgency || "")}</div>
+          <div class="title">${esc(s.headline)}</div>
+          <div class="sub2">${esc(m.contact?.name)}${a.booking ? ` · consultation ${esc(a.booking.label)}` : ""}${a.escalated ? ` · with ${esc(a.escalated.to)}` : ""}</div>
+        </div>
+        <div><span class="out ${esc(a.outcome)}">${esc(OUTCOME_LABELS[a.outcome] || a.outcome)}</span>${net}</div>
+      </summary>
+      <div class="body">
+        <div class="field"><b>What the agent did</b>${renderSteps(a.trail || [])}</div>
+        ${s.risk_flags?.length ? `<div class="field"><b>Risk flags</b>${s.risk_flags.map((f) => `<div style="color:var(--red)">${esc(f)}</div>`).join("")}</div>` : ""}
+        <div class="field"><b>Original enquiry</b><div class="quote">${esc(m.enquiry)}</div></div>
+      </div>
+    </details>`;
+  }).join("");
+}
+
+function openMatter(id) {
+  showView("matters");
+  const el = document.getElementById(`matter-${id}`);
+  if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+}
+
+function renderInbox() {
+  $("inboxChips").innerHTML = [["all", "Everything"], ["staff", "To staff"], ["client", "To clients"]]
+    .map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${inboxFilter === k}">${l}</button>`).join("");
+  $("inboxChips").querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { inboxFilter = b.dataset.f; renderInbox(); }));
+  const mails = store.outbox.filter((e) => inboxFilter === "all" || e.kind === inboxFilter);
+  if (!mails.length) {
+    $("inbox").innerHTML = `<div class="empty">No emails yet. Every alert, escalation and client email the agent sends will appear here.</div>`;
+    return;
+  }
+  $("inbox").innerHTML = mails.map((e) => `<details class="mail">
+    <summary>
+      <div>
+        <div class="meta">To ${esc(e.to_name)} &lt;${esc(e.to)}&gt; · ${esc(e.matter_id)} · ${esc(when(e))}</div>
+        <div class="title" style="font-size:16px">${esc(e.subject)}</div>
+      </div>
+      <span class="out ${e.kind}">${e.kind === "staff" ? "Staff" : "Client"}</span>
+    </summary>
+    <div class="body"><div class="quote">${esc(e.text)}</div><div class="meta" style="margin-top:8px">Delivery: ${esc(e.delivery)}</div></div>
+  </details>`).join("");
+}
+
+function renderRecords() {
+  if (!firm) return;
+  $("records").innerHTML = `<table><thead><tr><th>Name</th><th>Relationship</th><th>Matter</th></tr></thead><tbody>${
+    firm.conflict_records.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.relationship)}</td><td>${esc(r.matter)}</td></tr>`).join("")
+  }</tbody></table>`;
+}
+
+// ---------- simulation ----------
+async function runSimulation(items) {
+  stopRequested = false;
+  $("simError").textContent = "";
+  $("runAll").disabled = $("runThree").disabled = true;
+  $("stopSim").hidden = false;
+  $("simLog").innerHTML = items.map((x, i) => `<li id="sim-${i}">
+    <span class="time">${x.time}</span>
+    <div><b>${esc(x.contact.name)}</b><div class="preview">${esc(x.enquiry)}</div><div class="result" id="simr-${i}"><span class="meta">Waiting</span></div></div>
+    <span id="simo-${i}"></span>
+  </li>`).join("");
+
+  for (let i = 0; i < items.length; i++) {
+    if (stopRequested) { $(`simr-${i}`).innerHTML = `<span class="meta">Not sent (stopped)</span>`; continue; }
+    const x = items[i];
+    $("simStatus").textContent = `Enquiry ${i + 1} of ${items.length}`;
+    $(`simr-${i}`).innerHTML = `<span class="spinner"></span> <span class="meta">Triage, note, then the agent…</span>`;
+    try {
+      store = FirmStore.load();
+      const data = await firmApi({ action: "simulate", enquiry: x.enquiry, contact: x.contact, diary: FirmStore.diaryPayload(store) });
+      if (data.demo) $("demoBanner").hidden = false;
+      const { summary, agent } = data;
+      const id = FirmStore.record(store, { contact: x.contact, enquiry: x.enquiry, summary, agent, simTime: x.time });
+      FirmStore.save(store);
+      renderAll();
+      const detail = agent.booking ? `Booked ${agent.booking.label} with ${firm.departments[summary.practice_area]?.head || "the team"}`
+        : agent.escalated ? `Handed to ${agent.escalated.to}: ${agent.escalated.reason}`
+        : agent.outcome === "referred" ? "Outside our practice areas: referral sent"
+        : "Awaiting a call back";
+      $(`simr-${i}`).innerHTML = `${esc(AREA_LABELS[summary.practice_area])} · ${esc(summary.urgency)} · ${esc(detail)}${agent.alerted ? ` · alerted ${esc(agent.alerted.to)}` : ""} · <a href="#" data-open="${id}">open</a>`;
+      $(`simo-${i}`).innerHTML = `<span class="out ${esc(agent.outcome)}">${esc(OUTCOME_LABELS[agent.outcome])}</span>`;
+      $(`simr-${i}`).querySelector("[data-open]").addEventListener("click", (e) => { e.preventDefault(); openMatter(id); });
+    } catch (err) {
+      $(`simr-${i}`).innerHTML = `<span style="color:var(--red)">${esc(err.message)}</span>`;
+      if (err.status === 429) { $("simError").textContent = "Hit the demo's hourly limit. Try the rest later."; stopRequested = true; }
+    }
+  }
+  $("simStatus").textContent = stopRequested ? "Stopped" : "Morning complete. Check the Diary, Matters and Inbox tabs.";
+  $("runAll").disabled = $("runThree").disabled = false;
+  $("stopSim").hidden = true;
+}
+
+$("runAll").addEventListener("click", () => runSimulation(SIM_ENQUIRIES));
+$("runThree").addEventListener("click", () => runSimulation(SIM_ENQUIRIES.slice(0, 3)));
+$("stopSim").addEventListener("click", () => { stopRequested = true; $("simStatus").textContent = "Stopping after this enquiry…"; });
+
+let resetArmed = false;
+$("resetFirm").addEventListener("click", () => {
+  if (!resetArmed) {
+    resetArmed = true;
+    $("resetFirm").textContent = "Tap again to confirm";
+    setTimeout(() => { resetArmed = false; $("resetFirm").textContent = "Reset the firm"; }, 4000);
+    return;
+  }
+  FirmStore.reset();
+  store = FirmStore.ensureSeed(FirmStore.empty(), windowInfo);
+  FirmStore.save(store);
+  resetArmed = false;
+  $("resetFirm").textContent = "Reset the firm";
+  $("simLog").innerHTML = "";
+  $("simStatus").textContent = "";
+  renderAll();
+});
+
+// ---------- start ----------
+firmApi({ action: "firm" }).then((data) => {
+  firm = data.firm; windowInfo = data.window;
+  if (data.demo) $("demoBanner").hidden = false;
+  $("firmName").textContent = firm.name;
+  store = FirmStore.ensureSeed(FirmStore.load(), windowInfo);
+  FirmStore.save(store);
+  renderAll(); renderRecords();
+}).catch((err) => {
+  $("week").innerHTML = `<div class="error">Couldn't load the firm: ${esc(err.message)}</div>`;
+});
+</script>
+</body>
+</html>
