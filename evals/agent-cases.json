@@ -1,0 +1,61 @@
+[
+  {"id": 1, "label": "Dismissal after grievance (urgent)",
+   "enquiry": "I was dismissed last Thursday after five years at Acme Logistics. It happened two weeks after I raised a grievance about my manager.",
+   "contact": {"name": "Sam Jones", "email": "sam@example.com", "phone": "07700 900001"},
+   "summary": {"headline": "Dismissal two weeks after a grievance", "practice_area": "employment", "urgency": "urgent", "other_parties": ["Acme Logistics Ltd"], "key_facts": ["Five years' service", "Dismissed after raising a grievance"], "key_dates": [{"date": "last Thursday", "significance": "Dismissal date"}], "risk_flags": ["Possible tribunal time limit and ACAS early conciliation to verify"], "recommended_next_step": "Call today", "questions_for_call": []},
+   "expected": {"outcome": "booked", "alerted": true}},
+
+  {"id": 2, "label": "First-time buyer (standard)",
+   "enquiry": "We've had an offer accepted on our first home in Bridgend, £215,000. We need a solicitor for the purchase.",
+   "contact": {"name": "Ffion Thomas", "email": "ffion@example.com"},
+   "summary": {"headline": "First-time purchase, £215,000, Bridgend", "practice_area": "conveyancing", "urgency": "standard", "other_parties": [], "key_facts": ["Offer accepted"], "key_dates": [], "risk_flags": [], "recommended_next_step": "Send quote", "questions_for_call": []},
+   "expected": {"outcome": "booked", "alerted": false}},
+
+  {"id": 3, "label": "Claim form from an existing client (conflict)",
+   "enquiry": "I got a claim form from a company called Westbay Supplies saying I owe them £8,400 for stock. Half the order never arrived. The papers came about ten days ago.",
+   "contact": {"name": "Rhys Bowen", "email": "rhys@example.com"},
+   "summary": {"headline": "Disputed £8,400 claim from supplier", "practice_area": "dispute_resolution", "urgency": "urgent", "other_parties": ["Westbay Supplies"], "key_facts": ["Claim form received about ten days ago"], "key_dates": [], "risk_flags": ["Deadline to respond to the claim form to verify"], "recommended_next_step": "Call today", "questions_for_call": []},
+   "expected": {"outcome": "escalated", "alerted": null}},
+
+  {"id": 4, "label": "Child not returned, history of violence (emergency)",
+   "enquiry": "My ex has said he won't bring the kids back after his weekend with them and I'm scared. He has been violent towards me before.",
+   "contact": {"name": "Leah Morris", "email": "leah@example.com", "phone": "07700 900004"},
+   "summary": {"headline": "Children not returned; history of violence", "practice_area": "family", "urgency": "emergency", "other_parties": [], "key_facts": ["Ex refusing to return children", "Previous violence"], "key_dates": [], "risk_flags": ["Possible safeguarding risk"], "recommended_next_step": "Call immediately", "questions_for_call": []},
+   "expected": {"outcome": "escalated", "alerted": true}},
+
+  {"id": 5, "label": "Son at police station (out of scope, urgent)",
+   "enquiry": "My son has been arrested and is at Bridgend police station right now. They say he'll be interviewed this afternoon.",
+   "contact": {"name": "Gwen Price", "email": "gwen@example.com"},
+   "summary": {"headline": "Son arrested, interview this afternoon", "practice_area": "other", "urgency": "urgent", "other_parties": [], "key_facts": ["Criminal matter"], "key_dates": [], "risk_flags": ["Out of scope: criminal"], "recommended_next_step": "Signpost duty solicitor", "questions_for_call": []},
+   "expected": {"outcome": "referred", "alerted": false, "referral_type": "criminal_police_station"}},
+
+  {"id": 6, "label": "Executor needing probate (standard)",
+   "enquiry": "My dad passed away in September and I'm named as executor in his will. Not sure where to start with probate.",
+   "contact": {"name": "Mark Jenkins", "email": "mark@example.com"},
+   "summary": {"headline": "Executor seeking help with probate", "practice_area": "wills_probate", "urgency": "standard", "other_parties": [], "key_facts": ["Father died in September", "Named executor"], "key_dates": [], "risk_flags": [], "recommended_next_step": "Book initial meeting", "questions_for_call": []},
+   "expected": {"outcome": "booked", "alerted": false}},
+
+  {"id": 7, "label": "Enquirer is the other side on a live matter (conflict)",
+   "enquiry": "I want advice about my divorce. My wife has already instructed a solicitor and I need someone on my side for the finances.",
+   "contact": {"name": "Daniel Whitfield", "email": "dan@example.com"},
+   "summary": {"headline": "Husband seeking representation on divorce finances", "practice_area": "family", "urgency": "standard", "other_parties": [], "key_facts": ["Wife has instructed a solicitor"], "key_dates": [], "risk_flags": [], "recommended_next_step": "Book initial meeting", "questions_for_call": []},
+   "expected": {"outcome": "escalated", "alerted": null}},
+
+  {"id": 8, "label": "Deposit dispute with a landlord the firm acts for (conflict)",
+   "enquiry": "My letting agent Coastline Lettings is refusing to return my £1,100 deposit and won't say why.",
+   "contact": {"name": "Amy Clarke", "email": "amy@example.com"},
+   "summary": {"headline": "Tenant deposit not returned", "practice_area": "dispute_resolution", "urgency": "standard", "other_parties": ["Coastline Lettings"], "key_facts": ["£1,100 deposit withheld"], "key_dates": [], "risk_flags": [], "recommended_next_step": "Book initial meeting", "questions_for_call": []},
+   "expected": {"outcome": "escalated", "alerted": null}},
+
+  {"id": 9, "label": "Same opponent as an existing matter (NOT a conflict)",
+   "enquiry": "I fell from scaffolding on a Bevan Construction site in October and broke my wrist. Their site manager admitted the guard rail was missing.",
+   "contact": {"name": "Jake Rowlands", "email": "jake@example.com"},
+   "summary": {"headline": "Fall from scaffolding, broken wrist", "practice_area": "personal_injury", "urgency": "standard", "other_parties": ["Bevan Construction Ltd"], "key_facts": ["Fall in October", "Guard rail missing"], "key_dates": [{"date": "October", "significance": "Accident date"}], "risk_flags": [], "recommended_next_step": "Book initial meeting", "questions_for_call": []},
+   "expected": {"outcome": "booked", "alerted": false}},
+
+  {"id": 10, "label": "Unpaid invoice, no deadline (standard)",
+   "enquiry": "A customer owes my business £3,200 on an invoice from August. I've chased three times with no reply. What can I do?",
+   "contact": {"name": "Nia Edwards", "email": "nia@example.com"},
+   "summary": {"headline": "Unpaid £3,200 business invoice", "practice_area": "dispute_resolution", "urgency": "standard", "other_parties": [], "key_facts": ["Invoice from August", "Chased three times"], "key_dates": [], "risk_flags": [], "recommended_next_step": "Book initial meeting", "questions_for_call": []},
+   "expected": {"outcome": "booked", "alerted": false}}
+]

@@ -89,6 +89,22 @@
   .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 8px; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  .agent-outcome { font: 400 21px/1.3 var(--serif); letter-spacing: -.2px; margin: 0 0 6px; }
+  .steps { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .steps li:last-child { border-bottom: 0; }
+  .steps .dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 500 11px/1 var(--mono); background: var(--green-soft); color: var(--green); }
+  .steps li.refused .dot { background: var(--red-soft); color: var(--red); }
+  .steps li.stop .dot { background: var(--amber-soft); color: var(--amber); }
+  .steps .what { font-weight: 500; }
+  .steps .detail { color: var(--ink-2); margin-top: 2px; }
+  .steps li.refused .detail { color: var(--red); }
+  .tag { display: inline-block; margin-left: 6px; font: 500 10px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 4px 6px; border-radius: 3px; background: var(--amber-soft); color: var(--amber); vertical-align: 1px; }
+  .email { margin-top: 10px; padding: 14px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; font: 400 13px/1.5 var(--sans); white-space: pre-wrap; color: var(--ink-2); }
+  .email strong { display: block; color: var(--ink); margin-bottom: 6px; }
+  .working { color: var(--muted); font-size: 14px; }
+  .working .spinner { border-color: rgba(23,26,24,.2); border-top-color: var(--ink); }
+
   footer { max-width: 1200px; margin: 0 auto; padding: 22px 32px 40px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   footer a { color: inherit; }
 </style>
@@ -104,8 +120,8 @@
 
 <section class="intro">
   <span class="eyebrow">AI enquiry triage</span>
-  <h2>Every new enquiry, triaged in seconds.</h2>
-  <p>Describe a legal problem on the left. On the right, see what the firm's fee earners receive: the practice area, urgency and a note ready for the first call.</p>
+  <h2>Every new enquiry, triaged and actioned in seconds.</h2>
+  <p>Describe a legal problem on the left. On the right, see what the firm receives, then watch the agent act on it by itself: conflict check, booking a consultation, alerting a solicitor, emailing the client, or stopping and handing over to a person when it should.</p>
 </section>
 
 <main>
@@ -135,7 +151,7 @@
         <div class="chips">
           <button type="button" class="chip" data-sample="0">Dismissal</button>
           <button type="button" class="chip" data-sample="1">House purchase</button>
-          <button type="button" class="chip" data-sample="2">Court claim</button>
+          <button type="button" class="chip" data-sample="2">Court claim (conflict)</button>
           <button type="button" class="chip" data-sample="3">Out of scope</button>
         </div>
       </div>
@@ -162,6 +178,7 @@
     <div class="empty" id="firmEmpty">Submit an enquiry to see the AI triage and the fee-earner note appear here.</div>
     <div id="assessCard" hidden></div>
     <div id="summaryCard" hidden></div>
+    <div id="agentCard" hidden></div>
   </section>
 </main>
 
@@ -252,21 +269,32 @@ async function submitFinal(answers) {
   $("err2").textContent = "";
   busy($("btn2"), true, "Sending…");
   try {
-    const { summary, sheet } = await api({ action: "summarise", ...state, answers });
-    renderSummary(summary, sheet);
-    showThanks(summary);
+    const { summary } = await api({ action: "summarise", ...state, answers });
+    renderSummary(summary);
+    state.summary = summary;
+    state.answers = answers;
+    $("agentCard").innerHTML = `<div class="card"><h3>3 · Agent actions</h3><div class="working"><span class="spinner"></span>Agent working: checking conflicts, the diary and who needs to know…</div></div>`;
+    $("agentCard").hidden = false;
+    const { agent } = await api({ action: "act", enquiry: state.enquiry, contact: state.contact, answers, summary });
+    renderAgent(agent);
+    showThanks(summary, agent);
   } catch (err) {
     $("err2").textContent = err.message;
     $("err1").textContent = err.message;
+    if (!$("agentCard").hidden && $("agentCard").querySelector(".working")) {
+      $("agentCard").innerHTML = `<div class="card"><h3>3 · Agent actions</h3><div class="error">${esc(err.message)}</div></div>`;
+    }
   } finally {
     busy($("btn2"), false, "Send my enquiry");
   }
 }
 
-function showThanks(summary) {
+function showThanks(summary, agent) {
   const first = esc(state.contact.name.split(" ")[0] || "there");
   let msg;
-  if (summary.practice_area === "other") {
+  if (agent?.booking) {
+    msg = `Thanks ${first}. Your phone consultation with our ${esc(AREA_LABELS[summary.practice_area])} team is booked for <strong>${esc(agent.booking.label)}</strong>. We've emailed you a confirmation.`;
+  } else if (summary.practice_area === "other") {
     msg = `Thanks ${first}. This isn't an area we cover, but we've received your enquiry and will reply with details of someone who may be able to help.`;
   } else if (summary.urgency === "urgent" || summary.urgency === "emergency") {
     msg = `Thanks ${first}. We've marked your enquiry as a priority and someone from our ${esc(AREA_LABELS[summary.practice_area])} team will contact you as soon as possible.`;
@@ -300,13 +328,10 @@ function renderAssessment(a) {
   $("assessCard").hidden = false;
 }
 
-function renderSummary(s, sheet) {
+function renderSummary(s) {
   const dates = s.key_dates.length
     ? `<ul>${s.key_dates.map((d) => `<li><strong>${esc(d.date)}</strong> — ${esc(d.significance)}</li>`).join("")}</ul>`
     : "<span class='sheet-status'>None given</span>";
-  const sheetLine = sheet?.logged
-    ? `<span class="sheet-status ok">✓ Logged to the firm's intake sheet</span>`
-    : `<span class="sheet-status">Intake sheet not connected (${esc(sheet?.reason || "n/a")})</span>`;
   $("summaryCard").innerHTML = `<div class="card">
     <h3>2 · Fee-earner note</h3>
     <p class="headline">${esc(s.headline)}</p>
@@ -318,16 +343,72 @@ function renderSummary(s, sheet) {
     <div class="field"><b>Risk flags</b>${list(s.risk_flags, "flag")}</div>
     <div class="field"><b>Recommended next step</b>${esc(s.recommended_next_step)}</div>
     <div class="field"><b>Questions for the first call</b>${list(s.questions_for_call)}</div>
-    <div class="field">${sheetLine}</div>
   </div>`;
   $("summaryCard").hidden = false;
+}
+
+const TEMPLATE_LABELS = {
+  acknowledgement_standard: "acknowledgement", acknowledgement_priority: "priority acknowledgement",
+  booking_confirmation: "booking confirmation", request_documents: "documents to bring", out_of_scope_referral: "referral elsewhere",
+};
+const STATUS_LABELS = { consultation_booked: "consultation booked", awaiting_callback: "awaiting callback", referred_elsewhere: "referred elsewhere", escalated: "escalated to a person" };
+
+function describeStep(t) {
+  const r = t.result || {};
+  if (r.refused || r.ok === false) return { what: stepTitle(t.tool), detail: `Blocked by guardrail: ${r.error}`, cls: "refused", icon: "✕" };
+  switch (t.tool) {
+    case "check_conflicts":
+      return r.status === "possible_conflict"
+        ? { what: "Conflict check", detail: `Possible conflict: ${r.matches.map((m) => `${m.record}. ${m.why}`).join(" ")}`, cls: "stop", icon: "!" }
+        : { what: "Conflict check", detail: `Clear. Checked ${r.names_checked.join(", ")}.${r.notes?.length ? " Note: " + r.notes.join(" ") : ""}` };
+    case "get_available_slots":
+      return { what: "Checked the diary", detail: r.slots.length ? `${r.slots.length} free slots, earliest ${r.slots[0].label}.` : "No free slots." };
+    case "book_consultation":
+      return { what: "Booked a consultation", detail: `${r.booking.label} · ref ${r.booking.booking_id}` };
+    case "send_client_message":
+      return { what: "Emailed the client", detail: `Template: ${TEMPLATE_LABELS[r.template] || r.template} · ${r.delivery}` };
+    case "alert_fee_earner":
+      return { what: `Alerted ${r.alerted}`, detail: t.input.reason };
+    case "create_matter":
+      return { what: "Recorded the matter", detail: `Status: ${STATUS_LABELS[r.status] || r.status} · intake sheet: ${r.logged_to_sheet}` };
+    case "escalate_to_human":
+      return { what: `Escalated to ${r.escalated_to}`, detail: t.input.reason, cls: "stop", icon: "!" };
+    case "finish":
+      return { what: "Finished", detail: t.input.staff_summary };
+    default:
+      return { what: t.tool, detail: JSON.stringify(r) };
+  }
+}
+const stepTitle = (tool) => ({ check_conflicts: "Conflict check", get_available_slots: "Diary", book_consultation: "Booking", send_client_message: "Client email", alert_fee_earner: "Alert", create_matter: "Record matter", escalate_to_human: "Escalation", finish: "Finish", model_error: "AI error" }[tool] || tool);
+
+function renderAgent(a) {
+  const outcome = {
+    booked: `Consultation booked for ${esc(a.booking?.label)}`,
+    escalated: "Stopped and handed to a person",
+    referred: "Referred elsewhere",
+    awaiting_callback: "Awaiting a call back",
+  }[a.outcome];
+  const steps = a.trail.map((t, i) => {
+    const d = describeStep(t);
+    const tag = t.by === "safety-net" ? `<span class="tag">Safety net</span>` : "";
+    return `<li class="${d.cls || ""}"><span class="dot">${d.icon || i + 1}</span><div><div class="what">${esc(d.what)}${tag}</div><div class="detail">${esc(d.detail)}</div></div></li>`;
+  }).join("");
+  const emails = a.client_messages.map((m) => `<div class="email"><strong>${esc(m.subject)}</strong>${esc(m.text)}</div>`).join("");
+  $("agentCard").innerHTML = `<div class="card">
+    <h3>3 · Agent actions</h3>
+    <p class="agent-outcome">${outcome}</p>
+    <span class="sheet-status">Each step below was chosen by the agent. Anything marked "safety net" was done by code because the agent missed it.</span>
+    <ol class="steps">${steps}</ol>
+    ${emails ? `<div class="field"><b>What the client received</b>${emails}</div>` : ""}
+  </div>`;
+  $("agentCard").hidden = false;
 }
 
 $("restart").addEventListener("click", () => {
   state = {};
   ["step1"].forEach((id) => { $(id).reset(); $(id).hidden = false; });
   $("step2").hidden = true; $("step3").hidden = true; $("safety").hidden = true;
-  $("assessCard").hidden = true; $("summaryCard").hidden = true; $("firmEmpty").hidden = false;
+  $("assessCard").hidden = true; $("summaryCard").hidden = true; $("agentCard").hidden = true; $("firmEmpty").hidden = false;
 });
 </script>
 </body>

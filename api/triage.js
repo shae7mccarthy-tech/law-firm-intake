@@ -1,10 +1,12 @@
 // POST /api/triage
 // { action: "assess", enquiry }                                   -> { assessment, demo }
-// { action: "summarise", enquiry, answers, contact, assessment }  -> { summary, sheet, demo }
+// { action: "summarise", enquiry, answers, contact, assessment }  -> { summary, demo }
+// { action: "act", enquiry, answers, contact, summary }           -> { agent, demo }
 // Works as a Vercel serverless function and with the local server.js.
 
-import { assessEnquiry, summariseEnquiry, isDemoMode } from "../lib/triage.js";
+import { assessEnquiry, summariseEnquiry, isDemoMode, normaliseSummary } from "../lib/triage.js";
 import { logToSheet } from "../lib/sheet.js";
+import { runAgent, runMockAgent } from "../lib/agent.js";
 
 const MAX_ENQUIRY = 4000;
 const MAX_ANSWER = 1000;
@@ -48,26 +50,43 @@ export default async function handler(req, res) {
       return send(res, 200, { assessment, demo: isDemoMode() });
     }
 
+    const answers = (Array.isArray(body.answers) ? body.answers : [])
+      .slice(0, 3)
+      .map((a) => ({
+        question: String(a?.question || "").slice(0, 300),
+        answer: String(a?.answer || "").slice(0, MAX_ANSWER),
+      }));
+    const contact = {
+      name: String(body.contact?.name || "").slice(0, 120),
+      email: String(body.contact?.email || "").slice(0, 200),
+      phone: String(body.contact?.phone || "").slice(0, 40),
+    };
+
     if (body.action === "summarise") {
-      const answers = (Array.isArray(body.answers) ? body.answers : [])
-        .slice(0, 3)
-        .map((a) => ({
-          question: String(a?.question || "").slice(0, 300),
-          answer: String(a?.answer || "").slice(0, MAX_ANSWER),
-        }));
-      const contact = {
-        name: String(body.contact?.name || "").slice(0, 120),
-        email: String(body.contact?.email || "").slice(0, 200),
-        phone: String(body.contact?.phone || "").slice(0, 40),
-      };
       const summary = await summariseEnquiry({
         enquiry,
         answers,
         contact,
         assessment: body.assessment,
       });
-      const sheet = await logToSheet({ contact, enquiry, summary });
-      return send(res, 200, { summary, sheet, demo: isDemoMode() });
+      // Logging to the sheet is now one of the agent's actions (create_matter), not done here.
+      return send(res, 200, { summary, demo: isDemoMode() });
+    }
+
+    if (body.action === "act") {
+      // Demo shortcut: the browser sends back the note it was given. In production the note
+      // would be stored server-side against an enquiry ID and never accepted from the browser.
+      const summary = normaliseSummary(body.summary || {});
+      const input = { enquiry, answers, contact, summary };
+      try {
+        const agent = isDemoMode() ? await runMockAgent(input) : await runAgent(input);
+        return send(res, 200, { agent, demo: isDemoMode() });
+      } catch (err) {
+        // Never lose an enquiry: if the agent itself crashes, still record it for a person.
+        console.error("Agent failed:", err);
+        await logToSheet({ contact, enquiry, summary, status: "needs_review", agent_note: `Agent failed: ${err.message}` });
+        return send(res, 500, { error: "Your enquiry has been received, but something went wrong. We'll be in touch." });
+      }
     }
 
     return send(res, 400, { error: "Unknown action" });
