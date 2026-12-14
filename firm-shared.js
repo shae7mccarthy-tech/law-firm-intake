@@ -1,0 +1,159 @@
+// Shared by index.html (client form + staff view) and firm.html (back office).
+// The simulated firm lives in this browser's localStorage, so each visitor gets their own
+// firm: their own diary, matters and inbox. The diary is sent with each enquiry so the
+// agent books around what's already there.
+
+const FIRM_KEY = "harbour-firm-v1";
+
+const AREA_LABELS = {
+  conveyancing: "Conveyancing", family: "Family", wills_probate: "Wills & Probate",
+  employment: "Employment", personal_injury: "Personal Injury",
+  dispute_resolution: "Dispute Resolution", other: "Outside our services",
+};
+const AREA_COLOURS = {
+  conveyancing: "#3b6e8f", family: "#8a4f7d", wills_probate: "#5b6b3a",
+  employment: "#b0642a", personal_injury: "#2f7a6b", dispute_resolution: "#6a5acd",
+};
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------- store ----------
+const FirmStore = {
+  empty() {
+    return { entries: [], matters: [], outbox: [], seededFor: null, nextMatter: 1 };
+  },
+  load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(FIRM_KEY));
+      if (s && Array.isArray(s.entries)) return s;
+    } catch {}
+    return FirmStore.empty();
+  },
+  save(s) {
+    try { localStorage.setItem(FIRM_KEY, JSON.stringify(s)); } catch {}
+  },
+  reset() {
+    try { localStorage.removeItem(FIRM_KEY); } catch {}
+  },
+
+  // A real firm's diary is never empty: block out some hearings and meetings so the agent
+  // has to book around them. Added once for each new diary week.
+  ensureSeed(s, window) {
+    if (!window?.days?.length || s.seededFor === window.days[0].date) return s;
+    const d = window.days.map((x) => x.date);
+    const seed = [
+      ["employment", 0, "09:30", "Tribunal hearing"], ["employment", 0, "11:00", "Tribunal hearing"],
+      ["employment", 2, "14:00", "Client meeting"],
+      ["conveyancing", 0, "14:00", "Completion day"], ["conveyancing", 1, "09:30", "Exchange calls"],
+      ["family", 1, "09:30", "Court: FDR hearing"], ["family", 1, "11:00", "Court: FDR hearing"],
+      ["wills_probate", 0, "09:30", "Will signing"], ["wills_probate", 3, "11:00", "Home visit"],
+      ["dispute_resolution", 0, "11:00", "Mediation"], ["dispute_resolution", 0, "14:00", "Mediation"],
+      ["personal_injury", 2, "14:00", "Medical expert call"], ["personal_injury", 0, "15:30", "Client meeting"],
+    ];
+    for (const [area, day, time, note] of seed) {
+      if (!d[day]) continue;
+      const slot_id = `${d[day]}T${time}`;
+      if (!s.entries.some((e) => e.area === area && e.slot_id === slot_id)) s.entries.push({ area, slot_id, kind: "busy", note });
+    }
+    s.seededFor = window.days[0].date;
+    return s;
+  },
+
+  diaryPayload(s) {
+    return s.entries.map(({ area, slot_id, kind }) => ({ area, slot_id, kind }));
+  },
+
+  toggleBusy(s, area, slot_id) {
+    const i = s.entries.findIndex((e) => e.area === area && e.slot_id === slot_id);
+    if (i === -1) s.entries.push({ area, slot_id, kind: "busy", note: "Blocked out" });
+    else if (s.entries[i].kind === "busy") s.entries.splice(i, 1);
+    return s;
+  },
+
+  // Record a finished agent run as a matter, its booking and its emails.
+  record(s, { contact, enquiry, summary, agent, simTime }) {
+    const id = `M-${String(s.nextMatter++).padStart(4, "0")}`;
+    const at = new Date().toISOString();
+    s.matters.unshift({ id, at, simTime: simTime || null, contact, enquiry, summary, agent });
+    if (agent?.booking) {
+      s.entries.push({ area: summary.practice_area, slot_id: agent.booking.slot_id, kind: "booking", matter_id: id, client: contact.name, note: summary.headline });
+    }
+    for (const m of agent?.outbox || []) s.outbox.unshift({ ...m, matter_id: id, at, simTime: simTime || null });
+    return id;
+  },
+};
+
+// ---------- describing agent steps ----------
+const TEMPLATE_LABELS = {
+  acknowledgement_standard: "acknowledgement", acknowledgement_priority: "priority acknowledgement",
+  booking_confirmation: "booking confirmation", request_documents: "documents to bring", out_of_scope_referral: "referral elsewhere",
+};
+const STATUS_LABELS = { consultation_booked: "consultation booked", awaiting_callback: "awaiting callback", referred_elsewhere: "referred elsewhere", escalated: "escalated to a person" };
+const OUTCOME_LABELS = { booked: "Booked", escalated: "Escalated", referred: "Referred", awaiting_callback: "Awaiting callback" };
+
+const stepTitle = (tool) => ({
+  check_conflicts: "Conflict check", get_available_slots: "Diary", book_consultation: "Booking",
+  send_client_message: "Client email", alert_fee_earner: "Alert", create_matter: "Record matter",
+  escalate_to_human: "Escalation", finish: "Finish",
+}[tool] || tool);
+
+function describeStep(t) {
+  const r = t.result || {};
+  if (t.tool === "model_error") return { what: "AI service error", detail: r.error, cls: "stop", icon: "!" };
+  if (t.tool === "time_limit") return { what: "Stopped for time", detail: r.error, cls: "stop", icon: "!" };
+  if (r.refused || r.ok === false) return { what: stepTitle(t.tool), detail: `Blocked by guardrail: ${r.error}`, cls: "refused", icon: "✕" };
+  switch (t.tool) {
+    case "check_conflicts":
+      return r.status === "possible_conflict"
+        ? { what: "Conflict check", detail: `Possible conflict: ${r.matches.map((m) => `${m.record}. ${m.why}`).join(" ")}`, cls: "stop", icon: "!" }
+        : { what: "Conflict check", detail: `Clear. Checked ${r.names_checked.join(", ")}.${r.notes?.length ? " Note: " + r.notes.join(" ") : ""}` };
+    case "get_available_slots":
+      return { what: "Checked the diary", detail: r.slots.length ? `${r.slots.length} free slots shown, earliest ${r.slots[0].label}.` : "No free slots in the window." };
+    case "book_consultation":
+      return { what: "Booked a consultation", detail: `${r.booking.label} · ref ${r.booking.booking_id}` };
+    case "send_client_message":
+      return { what: "Emailed the client", detail: `Template: ${TEMPLATE_LABELS[r.template] || r.template} · ${r.delivery}` };
+    case "alert_fee_earner":
+      return { what: `Alerted ${r.alerted}`, detail: t.input.reason };
+    case "create_matter":
+      return { what: "Recorded the matter", detail: `Status: ${STATUS_LABELS[r.status] || r.status} · intake sheet: ${r.logged_to_sheet}` };
+    case "escalate_to_human":
+      return { what: `Escalated to ${r.escalated_to}`, detail: t.input.reason, cls: "stop", icon: "!" };
+    case "finish":
+      return { what: "Finished", detail: t.input.staff_summary };
+    default:
+      return { what: t.tool, detail: JSON.stringify(r) };
+  }
+}
+
+function renderSteps(trail) {
+  let n = 0;
+  return `<ol class="steps">${trail.map((t) => {
+    const d = describeStep(t);
+    n++;
+    const tag = t.by === "safety-net" ? `<span class="tag">Safety net</span>` : "";
+    return `<li class="${d.cls || ""}"><span class="dot">${d.icon || n}</span><div><div class="what">${esc(d.what)}${tag}</div><div class="detail">${esc(d.detail)}</div></div></li>`;
+  }).join("")}</ol>`;
+}
+
+function outcomeHeadline(a) {
+  return {
+    booked: `Consultation booked for ${esc(a.booking?.label)}`,
+    escalated: "Stopped and handed to a person",
+    referred: "Referred elsewhere",
+    awaiting_callback: "Awaiting a call back",
+  }[a.outcome] || esc(a.outcome);
+}
+
+async function firmApi(payload) {
+  const res = await fetch("/api/triage", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || "Something went wrong. Please try again.");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}

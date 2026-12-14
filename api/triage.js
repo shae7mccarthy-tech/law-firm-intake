@@ -1,13 +1,25 @@
 // POST /api/triage
-// { action: "assess", enquiry }                                   -> { assessment, demo }
-// { action: "summarise", enquiry, answers, contact, assessment }  -> { summary, sheet, demo }
+// { action: "firm" }                                                    -> { firm, window, demo }
+// { action: "assess", enquiry }                                         -> { assessment, demo }
+// { action: "submit", enquiry, answers, contact, assessment, diary }    -> { summary, agent, demo }
+// { action: "simulate", enquiry, contact, diary }                       -> { assessment, summary, agent, demo }
+//
+// "submit" writes the fee-earner note AND runs the agent in one server-side request, so an
+// enquiry can't be lost if the visitor closes the tab halfway, and the note is never taken
+// from the browser. "diary" is the visitor's own simulated diary (see lib/calendar.js).
 // Works as a Vercel serverless function and with the local server.js.
 
 import { assessEnquiry, summariseEnquiry, isDemoMode } from "../lib/triage.js";
 import { logToSheet } from "../lib/sheet.js";
+import { runAgent, runMockAgent } from "../lib/agent.js";
+import { diaryWindow } from "../lib/calendar.js";
+import { FIRM } from "../lib/firm.js";
+import { AREA_LABELS } from "../lib/tools.js";
 
 const MAX_ENQUIRY = 4000;
 const MAX_ANSWER = 1000;
+// Vercel stops the function at 60s (vercel.json). Finish the agent well before that.
+const TIME_BUDGET_MS = 50_000;
 
 // Best-effort rate limit so a public demo can't run up the API bill.
 // In-memory, so it resets when the serverless instance restarts. A real deployment would use Redis or similar.
@@ -24,10 +36,8 @@ function rateLimited(req) {
 }
 
 export default async function handler(req, res) {
+  const started = Date.now();
   if (req.method !== "POST") return send(res, 405, { error: "Use POST" });
-  if (rateLimited(req)) {
-    return send(res, 429, { error: "Too many enquiries from this connection. Please try again later or call the office." });
-  }
 
   let body = req.body;
   try {
@@ -37,10 +47,38 @@ export default async function handler(req, res) {
   }
   body = body || {};
 
+  // Firm details for the back-office view. Cheap and uses no AI, so not rate limited.
+  if (body.action === "firm") {
+    return send(res, 200, {
+      firm: {
+        name: FIRM.name,
+        departments: Object.fromEntries(Object.entries(FIRM.departments).map(([k, v]) => [k, { label: AREA_LABELS[k], head: v.head }])),
+        supervisor: FIRM.supervisor.name,
+        conflict_records: FIRM.conflictRecords,
+      },
+      window: diaryWindow(),
+      demo: isDemoMode(),
+    });
+  }
+
+  if (rateLimited(req)) {
+    return send(res, 429, { error: "Too many enquiries from this connection. Please try again later or call the office." });
+  }
+
   const enquiry = String(body.enquiry || "").trim().slice(0, MAX_ENQUIRY);
   if (enquiry.length < 10) {
     return send(res, 400, { error: "Please tell us a little more about your enquiry." });
   }
+  const answers = (Array.isArray(body.answers) ? body.answers : []).slice(0, 3).map((a) => ({
+    question: String(a?.question || "").slice(0, 300),
+    answer: String(a?.answer || "").slice(0, MAX_ANSWER),
+  }));
+  const contact = {
+    name: String(body.contact?.name || "").slice(0, 120),
+    email: String(body.contact?.email || "").slice(0, 200),
+    phone: String(body.contact?.phone || "").slice(0, 40),
+  };
+  const diary = Array.isArray(body.diary) ? body.diary : [];
 
   try {
     if (body.action === "assess") {
@@ -48,26 +86,20 @@ export default async function handler(req, res) {
       return send(res, 200, { assessment, demo: isDemoMode() });
     }
 
-    if (body.action === "summarise") {
-      const answers = (Array.isArray(body.answers) ? body.answers : [])
-        .slice(0, 3)
-        .map((a) => ({
-          question: String(a?.question || "").slice(0, 300),
-          answer: String(a?.answer || "").slice(0, MAX_ANSWER),
-        }));
-      const contact = {
-        name: String(body.contact?.name || "").slice(0, 120),
-        email: String(body.contact?.email || "").slice(0, 200),
-        phone: String(body.contact?.phone || "").slice(0, 40),
-      };
-      const summary = await summariseEnquiry({
-        enquiry,
-        answers,
-        contact,
-        assessment: body.assessment,
-      });
-      const sheet = await logToSheet({ contact, enquiry, summary });
-      return send(res, 200, { summary, sheet, demo: isDemoMode() });
+    if (body.action === "submit" || body.action === "simulate") {
+      const assessment = body.action === "simulate" ? await assessEnquiry(enquiry) : body.assessment;
+      const summary = await summariseEnquiry({ enquiry, answers, contact, assessment });
+      const input = { enquiry, answers, contact, summary, diary, deadline: started + TIME_BUDGET_MS };
+      let agent;
+      try {
+        agent = isDemoMode() ? await runMockAgent(input) : await runAgent(input);
+      } catch (err) {
+        // Never lose an enquiry: if the agent itself crashes, still record it for a person.
+        console.error("Agent failed:", err);
+        await logToSheet({ contact, enquiry, summary, status: "needs_review", agent_note: `Agent failed: ${err.message}` });
+        return send(res, 500, { error: "Your enquiry has been received, but something went wrong. We'll be in touch." });
+      }
+      return send(res, 200, { assessment: body.action === "simulate" ? assessment : undefined, summary, agent, demo: isDemoMode() });
     }
 
     return send(res, 400, { error: "Unknown action" });

@@ -13,6 +13,7 @@ const SECRET = 'change-me-to-a-long-random-string';
 const HEADERS = [
   'Received', 'Name', 'Email', 'Phone', 'Practice area', 'Urgency', 'Headline',
   'Other parties', 'Key dates', 'Risk flags', 'Next step', 'Original enquiry', 'Status',
+  'Booking', 'Agent note',
 ];
 
 function doPost(e) {
@@ -32,7 +33,8 @@ function doPost(e) {
   sheet.appendRow([
     new Date(data.received_at), data.name, data.email, data.phone, data.practice_area,
     data.urgency, data.headline, data.other_parties, data.key_dates, data.risk_flags,
-    data.next_step, data.enquiry, 'New',
+    data.next_step, data.enquiry, data.status || 'New',
+    data.booking || '', data.agent_note || '',
   ]);
 
   // Highlight urgent rows so they stand out in the sheet.

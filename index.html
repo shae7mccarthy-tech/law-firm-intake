@@ -89,6 +89,27 @@
   .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 8px; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  .agent-outcome { font: 400 21px/1.3 var(--serif); letter-spacing: -.2px; margin: 0 0 6px; }
+  .steps { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .steps li:last-child { border-bottom: 0; }
+  .steps .dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 500 11px/1 var(--mono); background: var(--green-soft); color: var(--green); }
+  .steps li.refused .dot { background: var(--red-soft); color: var(--red); }
+  .steps li.stop .dot { background: var(--amber-soft); color: var(--amber); }
+  .steps .what { font-weight: 500; }
+  .steps .detail { color: var(--ink-2); margin-top: 2px; }
+  .steps li.refused .detail { color: var(--red); }
+  .tag { display: inline-block; margin-left: 6px; font: 500 10px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 4px 6px; border-radius: 3px; background: var(--amber-soft); color: var(--amber); vertical-align: 1px; }
+  .email { margin-top: 10px; padding: 14px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; font: 400 13px/1.5 var(--sans); white-space: pre-wrap; color: var(--ink-2); }
+  .email strong { display: block; color: var(--ink); margin-bottom: 6px; }
+  .working { color: var(--muted); font-size: 14px; }
+  .working .spinner { border-color: rgba(23,26,24,.2); border-top-color: var(--ink); }
+
+  .nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .navlink { font: 500 13px/1 var(--sans); color: var(--ink); text-decoration: none; border: 1px solid var(--line); padding: 9px 12px; border-radius: 4px; background: var(--card, #fff); }
+  .navlink:hover { border-color: var(--ink); }
+  .after-link { display: inline-block; margin-top: 14px; font: 500 14px/1.3 var(--sans); color: var(--ink); }
+
   footer { max-width: 1200px; margin: 0 auto; padding: 22px 32px 40px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   footer a { color: inherit; }
 </style>
@@ -96,7 +117,7 @@
 <body>
 <header>
   <h1 id="firmName">Harbour &amp; Co Solicitors</h1>
-  <span class="eyebrow">Intake demo · fictional firm</span>
+  <nav class="nav"><span class="eyebrow">Intake demo · fictional firm</span><a class="navlink" href="/firm.html">Back office: diary, matters, inbox →</a></nav>
 </header>
 <div class="demo-banner" id="demoBanner" hidden>
   Demo mode: no API key is set, so a simple keyword matcher is standing in for the AI.
@@ -104,8 +125,8 @@
 
 <section class="intro">
   <span class="eyebrow">AI enquiry triage</span>
-  <h2>Every new enquiry, triaged in seconds.</h2>
-  <p>Describe a legal problem on the left. On the right, see what the firm's fee earners receive: the practice area, urgency and a note ready for the first call.</p>
+  <h2>Every new enquiry, triaged and actioned in seconds.</h2>
+  <p>Describe a legal problem on the left. On the right, see what the firm receives, then watch the agent act on it by itself: conflict check, booking a consultation, alerting a solicitor, emailing the client, or stopping and handing over to a person when it should.</p>
 </section>
 
 <main>
@@ -135,7 +156,7 @@
         <div class="chips">
           <button type="button" class="chip" data-sample="0">Dismissal</button>
           <button type="button" class="chip" data-sample="1">House purchase</button>
-          <button type="button" class="chip" data-sample="2">Court claim</button>
+          <button type="button" class="chip" data-sample="2">Court claim (conflict)</button>
           <button type="button" class="chip" data-sample="3">Out of scope</button>
         </div>
       </div>
@@ -150,6 +171,7 @@
 
     <div id="step3" hidden>
       <div class="alert info" id="thanks"></div>
+      <a class="after-link" href="/firm.html">See it in the firm's diary and inbox →</a><br>
       <button type="button" class="btn-text" id="restart">Start a new enquiry</button>
     </div>
   </section>
@@ -162,6 +184,7 @@
     <div class="empty" id="firmEmpty">Submit an enquiry to see the AI triage and the fee-earner note appear here.</div>
     <div id="assessCard" hidden></div>
     <div id="summaryCard" hidden></div>
+    <div id="agentCard" hidden></div>
   </section>
 </main>
 
@@ -170,12 +193,8 @@
   <span class="eyebrow">AI-assisted intake for small law firms · Not legal advice</span>
 </footer>
 
+<script src="/firm-shared.js"></script>
 <script>
-const AREA_LABELS = {
-  conveyancing: "Conveyancing", family: "Family", wills_probate: "Wills & Probate",
-  employment: "Employment", personal_injury: "Personal Injury",
-  dispute_resolution: "Dispute Resolution", other: "Outside our services",
-};
 const SAMPLES = [
   "I was dismissed from my job last Thursday after five years. They said it was about performance but it happened two weeks after I raised a grievance about my manager. I want to know if I can do anything about it.",
   "We've had an offer accepted on our first home in Bridgend, £215,000, with a mortgage in principle from Nationwide. We need a solicitor for the purchase and would like a quote.",
@@ -184,20 +203,23 @@ const SAMPLES = [
 ];
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const list = (items, cls = "") => items && items.length ? `<ul>${items.map((i) => `<li class="${cls}">${esc(i)}</li>`).join("")}</ul>` : "<span class='sheet-status'>None</span>";
 
 let state = {};
 
 async function api(payload) {
-  const res = await fetch("/api/triage", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+  const data = await firmApi(payload);
   if (data.demo) $("demoBanner").hidden = false;
   return data;
 }
+
+// Load this visitor's simulated firm and make sure its diary has this week's hearings in it.
+let firmStore = FirmStore.load();
+api({ action: "firm" }).then(({ firm, window }) => {
+  firmStore = FirmStore.ensureSeed(FirmStore.load(), window);
+  FirmStore.save(firmStore);
+  if (firm?.name) $("firmName").textContent = firm.name;
+}).catch(() => {});
 
 function busy(btn, on, label) {
   btn.disabled = on;
@@ -229,7 +251,7 @@ $("step1").addEventListener("submit", async (e) => {
       $("safety").hidden = false;
     }
     const qs = assessment.follow_up_questions || [];
-    if (qs.length === 0 || assessment.out_of_scope) return submitFinal([]);
+    if (qs.length === 0 || assessment.out_of_scope) return await submitFinal([]);
     $("questions").innerHTML = qs.map((q, i) =>
       `<label for="q${i}">${esc(q)}</label><input type="text" id="q${i}" data-q="${esc(q)}">`).join("");
     $("step1").hidden = true;
@@ -251,22 +273,36 @@ $("step2").addEventListener("submit", async (e) => {
 async function submitFinal(answers) {
   $("err2").textContent = "";
   busy($("btn2"), true, "Sending…");
+  $("agentCard").innerHTML = `<div class="card"><h3>2 · Note and agent</h3><div class="working"><span class="spinner"></span>Writing the fee-earner note, then the agent checks conflicts, the diary and who needs to know…</div></div>`;
+  $("agentCard").hidden = false;
   try {
-    const { summary, sheet } = await api({ action: "summarise", ...state, answers });
-    renderSummary(summary, sheet);
-    showThanks(summary);
+    firmStore = FirmStore.load();
+    const { summary, agent } = await api({
+      action: "submit", enquiry: state.enquiry, contact: state.contact, answers,
+      assessment: state.assessment, diary: FirmStore.diaryPayload(firmStore),
+    });
+    FirmStore.record(firmStore, { contact: state.contact, enquiry: state.enquiry, summary, agent });
+    FirmStore.save(firmStore);
+    renderSummary(summary);
+    renderAgent(agent);
+    showThanks(summary, agent);
   } catch (err) {
     $("err2").textContent = err.message;
     $("err1").textContent = err.message;
+    if (!$("agentCard").hidden && $("agentCard").querySelector(".working")) {
+      $("agentCard").innerHTML = `<div class="card"><h3>3 · Agent actions</h3><div class="error">${esc(err.message)}</div></div>`;
+    }
   } finally {
     busy($("btn2"), false, "Send my enquiry");
   }
 }
 
-function showThanks(summary) {
+function showThanks(summary, agent) {
   const first = esc(state.contact.name.split(" ")[0] || "there");
   let msg;
-  if (summary.practice_area === "other") {
+  if (agent?.booking) {
+    msg = `Thanks ${first}. Your phone consultation with our ${esc(AREA_LABELS[summary.practice_area])} team is booked for <strong>${esc(agent.booking.label)}</strong>. We've emailed you a confirmation.`;
+  } else if (summary.practice_area === "other") {
     msg = `Thanks ${first}. This isn't an area we cover, but we've received your enquiry and will reply with details of someone who may be able to help.`;
   } else if (summary.urgency === "urgent" || summary.urgency === "emergency") {
     msg = `Thanks ${first}. We've marked your enquiry as a priority and someone from our ${esc(AREA_LABELS[summary.practice_area])} team will contact you as soon as possible.`;
@@ -300,13 +336,10 @@ function renderAssessment(a) {
   $("assessCard").hidden = false;
 }
 
-function renderSummary(s, sheet) {
+function renderSummary(s) {
   const dates = s.key_dates.length
     ? `<ul>${s.key_dates.map((d) => `<li><strong>${esc(d.date)}</strong> — ${esc(d.significance)}</li>`).join("")}</ul>`
     : "<span class='sheet-status'>None given</span>";
-  const sheetLine = sheet?.logged
-    ? `<span class="sheet-status ok">✓ Logged to the firm's intake sheet</span>`
-    : `<span class="sheet-status">Intake sheet not connected (${esc(sheet?.reason || "n/a")})</span>`;
   $("summaryCard").innerHTML = `<div class="card">
     <h3>2 · Fee-earner note</h3>
     <p class="headline">${esc(s.headline)}</p>
@@ -318,16 +351,27 @@ function renderSummary(s, sheet) {
     <div class="field"><b>Risk flags</b>${list(s.risk_flags, "flag")}</div>
     <div class="field"><b>Recommended next step</b>${esc(s.recommended_next_step)}</div>
     <div class="field"><b>Questions for the first call</b>${list(s.questions_for_call)}</div>
-    <div class="field">${sheetLine}</div>
   </div>`;
   $("summaryCard").hidden = false;
+}
+
+function renderAgent(a) {
+  const emails = a.client_messages.map((m) => `<div class="email"><strong>${esc(m.subject)}</strong>${esc(m.text)}</div>`).join("");
+  $("agentCard").innerHTML = `<div class="card">
+    <h3>3 · Agent actions</h3>
+    <p class="agent-outcome">${outcomeHeadline(a)}</p>
+    <span class="sheet-status">Each step below was chosen by the agent. Anything marked "safety net" was done by code because the agent missed it.</span>
+    ${renderSteps(a.trail)}
+    ${emails ? `<div class="field"><b>What the client received</b>${emails}</div>` : ""}
+  </div>`;
+  $("agentCard").hidden = false;
 }
 
 $("restart").addEventListener("click", () => {
   state = {};
   ["step1"].forEach((id) => { $(id).reset(); $(id).hidden = false; });
   $("step2").hidden = true; $("step3").hidden = true; $("safety").hidden = true;
-  $("assessCard").hidden = true; $("summaryCard").hidden = true; $("firmEmpty").hidden = false;
+  $("assessCard").hidden = true; $("summaryCard").hidden = true; $("agentCard").hidden = true; $("firmEmpty").hidden = false;
 });
 </script>
 </body>
