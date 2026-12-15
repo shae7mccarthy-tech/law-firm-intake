@@ -1,5 +1,8 @@
 // POST /api/triage
+// Every action also takes "settings": the firm's settings from the settings page (optional;
+// checked by lib/settings.js, defaults used if missing).
 // { action: "firm" }                                                    -> { firm, window, demo }
+// { action: "settings", settings }                                      -> { settings, warnings, previews, defaults, ... }
 // { action: "assess", enquiry }                                         -> { assessment, demo }
 // { action: "submit", enquiry, answers, contact, assessment, diary }    -> { summary, agent, demo }
 // { action: "simulate", enquiry, contact, diary }                       -> { assessment, summary, agent, demo }
@@ -14,7 +17,7 @@ import { logToSheet } from "../lib/sheet.js";
 import { runAgent, runMockAgent } from "../lib/agent.js";
 import { diaryWindow } from "../lib/calendar.js";
 import { FIRM } from "../lib/firm.js";
-import { AREA_LABELS } from "../lib/tools.js";
+import { cleanSettings, defaultSettings, previewTemplates, enabledAreas, PLACEHOLDERS, TEMPLATE_RULES, TEMPLATE_NAMES, FOOTER, POLICE_STATION_LINE, LIMITS } from "../lib/settings.js";
 
 const MAX_ENQUIRY = 4000;
 const MAX_ANSWER = 1000;
@@ -46,17 +49,36 @@ export default async function handler(req, res) {
     return send(res, 400, { error: "Invalid JSON" });
   }
   body = body || {};
+  const { settings, warnings } = cleanSettings(body.settings);
 
   // Firm details for the back-office view. Cheap and uses no AI, so not rate limited.
   if (body.action === "firm") {
     return send(res, 200, {
       firm: {
-        name: FIRM.name,
-        departments: Object.fromEntries(Object.entries(FIRM.departments).map(([k, v]) => [k, { label: AREA_LABELS[k], head: v.head }])),
-        supervisor: FIRM.supervisor.name,
+        name: settings.firm_name,
+        departments: Object.fromEntries(enabledAreas(settings).map((a) => [a.key, { label: a.label, head: a.head }])),
+        areas: Object.fromEntries(settings.practice_areas.map((a) => [a.key, a.label])),
+        supervisor: settings.supervisor.name,
         conflict_records: FIRM.conflictRecords,
       },
       window: diaryWindow(),
+      demo: isDemoMode(),
+    });
+  }
+
+  // Check settings from the settings page and show what the client emails will look like.
+  // Uses no AI, so not rate limited.
+  if (body.action === "settings") {
+    return send(res, 200, {
+      settings,
+      warnings,
+      previews: previewTemplates(settings),
+      defaults: defaultSettings(),
+      placeholders: PLACEHOLDERS,
+      template_placeholders: Object.fromEntries(Object.entries(TEMPLATE_RULES).map(([k, r]) => [k, r.allowed])),
+      template_names: TEMPLATE_NAMES,
+      fixed_text: { footer: FOOTER, police_station: POLICE_STATION_LINE },
+      limits: LIMITS,
       demo: isDemoMode(),
     });
   }
@@ -82,14 +104,14 @@ export default async function handler(req, res) {
 
   try {
     if (body.action === "assess") {
-      const assessment = await assessEnquiry(enquiry);
+      const assessment = await assessEnquiry(enquiry, { settings });
       return send(res, 200, { assessment, demo: isDemoMode() });
     }
 
     if (body.action === "submit" || body.action === "simulate") {
-      const assessment = body.action === "simulate" ? await assessEnquiry(enquiry) : body.assessment;
-      const summary = await summariseEnquiry({ enquiry, answers, contact, assessment });
-      const input = { enquiry, answers, contact, summary, diary, deadline: started + TIME_BUDGET_MS };
+      const assessment = body.action === "simulate" ? await assessEnquiry(enquiry, { settings }) : body.assessment;
+      const summary = await summariseEnquiry({ enquiry, answers, contact, assessment }, { settings });
+      const input = { enquiry, answers, contact, summary, diary, settings: body.settings, deadline: started + TIME_BUDGET_MS };
       let agent;
       try {
         agent = isDemoMode() ? await runMockAgent(input) : await runAgent(input);

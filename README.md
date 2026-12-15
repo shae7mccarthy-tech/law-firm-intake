@@ -57,10 +57,26 @@ Every action goes into an audit trail, shown in the staff view.
   - one that only looks like a conflict
   - an emergency
   - two matters the firm doesn't handle
+- **Settings.** The firm sets the agent up without code (see below).
 
 Each visitor gets their own firm, saved in their browser. It's sent with each enquiry so the agent sees the current diary. That keeps the public demo free of a database, and nobody shares or overwrites anyone else's diary.
 
 ![back office diary](docs/screenshot-firm.png)
+
+### Firm settings
+
+The Settings tab lets a firm change, without code:
+
+- **Its name and practice manager**, who receives every escalation.
+- **Practice areas.** Switch any standard area off (those enquiries get a referral), add its own areas with a short description that triage uses, and set each department's head and the documents the agent may ask clients for.
+- **Urgency rules.** Phrases that always make an enquiry urgent, plus plain-English guidance for triage. Phrases are checked in code as well as by the AI.
+- **Client emails.** The wording of all five templates, using placeholders such as `{first_name}` and `{booking_time}`, with a preview.
+
+Settings can't weaken a guardrail. They're checked on the server every time (`lib/settings.js`); anything that fails falls back to the default and is shown as a warning. The conflict check, emergency escalation and 999 message, the two-day urgent window, the "not legal advice" footer, the duty solicitor line, the three-message cap and the no-free-text rule all stay in code. Urgency rules can only raise urgency. Templates can't contain links or email addresses, and a booking confirmation must say when the booking is.
+
+With the default settings, every prompt is word for word what it was before settings existed, so the eval results still apply.
+
+In the demo, settings are saved in the visitor's browser and sent with each request, like the diary. Because of that, emails built from customised settings are always simulated, never sent, so nobody can use the demo to email arbitrary text (set `SEND_WITH_CUSTOM_SETTINGS=1` to override in a private deployment). A real deployment would store settings per firm behind a staff login.
 
 ## How it works
 

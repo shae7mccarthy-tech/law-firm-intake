@@ -216,6 +216,7 @@ async function api(payload) {
 // Load this visitor's simulated firm and make sure its diary has this week's hearings in it.
 let firmStore = FirmStore.load();
 api({ action: "firm" }).then(({ firm, window }) => {
+  applyFirmLabels(firm);
   firmStore = FirmStore.ensureSeed(FirmStore.load(), window);
   FirmStore.save(firmStore);
   if (firm?.name) $("firmName").textContent = firm.name;
