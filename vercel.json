@@ -1,6 +1,14 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "lhr1"
+  ],
   "functions": {
-    "api/triage.js": { "maxDuration": 60 },
-    "api/documents.js": { "maxDuration": 30 }
+    "api/triage.js": {
+      "maxDuration": 60
+    },
+    "api/documents.js": {
+      "maxDuration": 30
+    }
   }
 }
