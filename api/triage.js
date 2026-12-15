@@ -6,6 +6,10 @@
 // { action: "assess", enquiry }                                         -> { assessment, demo }
 // { action: "submit", enquiry, answers, contact, assessment, diary }    -> { summary, agent, demo }
 // { action: "simulate", enquiry, contact, diary }                       -> { assessment, summary, agent, demo }
+// { action: "missed_call", phone, received_at }                         -> { text, office, firm_name }
+// "submit" and "simulate" also take "channel" ("web" or "sms": the client replied to our
+// missed-call text) and "received_at" (when the enquiry arrived; the demo uses this to show
+// out-of-hours handling during the day). See lib/hours.js.
 //
 // "submit" writes the fee-earner note AND runs the agent in one server-side request, so an
 // enquiry can't be lost if the visitor closes the tab halfway, and the note is never taken
@@ -17,6 +21,7 @@ import { logToSheet } from "../lib/sheet.js";
 import { runAgent, runMockAgent } from "../lib/agent.js";
 import { diaryWindow } from "../lib/calendar.js";
 import { FIRM } from "../lib/firm.js";
+import { officeStatus, receivedAt, missedCallText, OFFICE_HOURS, ON_CALL } from "../lib/hours.js";
 import { cleanSettings, defaultSettings, previewTemplates, enabledAreas, PLACEHOLDERS, TEMPLATE_RULES, TEMPLATE_NAMES, FOOTER, POLICE_STATION_LINE, LIMITS } from "../lib/settings.js";
 
 const MAX_ENQUIRY = 4000;
@@ -83,6 +88,16 @@ export default async function handler(req, res) {
     });
   }
 
+  // A call to the firm that nobody answered: text the caller straight back. Fixed wording,
+  // no AI, so not rate limited. In the demo the call and the text are simulated.
+  if (body.action === "missed_call") {
+    const office = officeStatus(receivedAt(body.received_at));
+    return send(res, 200, {
+      text: missedCallText({ firmName: settings.firm_name, office }),
+      office, firm_name: settings.firm_name, hours: OFFICE_HOURS, on_call: ON_CALL.name, demo: isDemoMode(),
+    });
+  }
+
   if (rateLimited(req)) {
     return send(res, 429, { error: "Too many enquiries from this connection. Please try again later or call the office." });
   }
@@ -111,7 +126,10 @@ export default async function handler(req, res) {
     if (body.action === "submit" || body.action === "simulate") {
       const assessment = body.action === "simulate" ? await assessEnquiry(enquiry, { settings }) : body.assessment;
       const summary = await summariseEnquiry({ enquiry, answers, contact, assessment }, { settings });
-      const input = { enquiry, answers, contact, summary, diary, settings: body.settings, deadline: started + TIME_BUDGET_MS };
+      const at = receivedAt(body.received_at);
+      const office = officeStatus(at);
+      const channel = body.channel === "sms" ? "sms" : "web";
+      const input = { enquiry, answers, contact, summary, diary, settings: body.settings, deadline: started + TIME_BUDGET_MS, office, channel, receivedAt: body.received_at ? at : null };
       let agent;
       try {
         agent = isDemoMode() ? await runMockAgent(input) : await runAgent(input);

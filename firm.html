@@ -177,7 +177,7 @@
 <body>
 <header>
   <h1 id="firmName">Harbour &amp; Co Solicitors</h1>
-  <a class="navlink" href="/">← Client enquiry form</a>
+  <nav style="display:flex;gap:8px;flex-wrap:wrap"><a class="navlink" href="/">← Client enquiry form</a><a class="navlink" href="/phone.html">Phone and out of hours</a></nav>
 </header>
 <div class="demo-banner" id="demoBanner" hidden>
   Demo mode: no API key is set, so a rule-based stand-in is making the agent's decisions.
@@ -395,7 +395,7 @@ function renderMatters() {
     return `<details class="matter" id="matter-${esc(m.id)}">
       <summary>
         <div>
-          <div class="meta">${esc(m.id)} · ${esc(when(m))} · ${esc(AREA_LABELS[s.practice_area] || "")} · ${esc(s.urgency || "")}</div>
+          <div class="meta">${esc(m.id)} · ${esc(when(m))} · ${esc(AREA_LABELS[s.practice_area] || "")} · ${esc(s.urgency || "")}${a.channel === "sms" ? " · by text" : ""}${a.after_hours ? " · out of hours" : ""}</div>
           <div class="title">${esc(s.headline)}</div>
           <div class="sub2">${esc(m.contact?.name)}${a.booking ? ` · consultation ${esc(a.booking.label)}` : ""}${a.escalated ? ` · with ${esc(a.escalated.to)}` : ""}</div>
         </div>
@@ -431,7 +431,7 @@ function renderInbox() {
         <div class="meta">To ${esc(e.to_name)} &lt;${esc(e.to)}&gt; · ${esc(e.matter_id)} · ${esc(when(e))}</div>
         <div class="title" style="font-size:16px">${esc(e.subject)}</div>
       </div>
-      <span class="out ${e.kind}">${e.kind === "staff" ? "Staff" : "Client"}</span>
+      <span class="out ${e.kind}">${e.kind === "staff" ? "Staff" : "Client"}${e.channel === "sms" ? " · text" : ""}</span>
     </summary>
     <div class="body"><div class="quote">${esc(e.text)}</div><div class="meta" style="margin-top:8px">Delivery: ${esc(e.delivery)}</div></div>
   </details>`).join("");
