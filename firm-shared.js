@@ -4,7 +4,9 @@
 // agent books around what's already there.
 
 const FIRM_KEY = "harbour-firm-v1";
+const SETTINGS_KEY = "harbour-settings-v1";
 
+// Filled in with the firm's own practice areas once the firm loads (applyFirmLabels).
 const AREA_LABELS = {
   conveyancing: "Conveyancing", family: "Family", wills_probate: "Wills & Probate",
   employment: "Employment", personal_injury: "Personal Injury",
@@ -13,6 +15,33 @@ const AREA_LABELS = {
 const AREA_COLOURS = {
   conveyancing: "#3b6e8f", family: "#8a4f7d", wills_probate: "#5b6b3a",
   employment: "#b0642a", personal_injury: "#2f7a6b", dispute_resolution: "#6a5acd",
+};
+
+const EXTRA_COLOURS = ["#9a3b3b", "#2b5f9e", "#7a6a2f", "#3f7f4f", "#8c5a2b", "#5d4b8a", "#2f6f7a", "#8a3f6b"];
+function areaColour(k) {
+  if (AREA_COLOURS[k]) return AREA_COLOURS[k];
+  let h = 0;
+  for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return EXTRA_COLOURS[h % EXTRA_COLOURS.length];
+}
+function applyFirmLabels(firm) {
+  for (const [k, label] of Object.entries(firm?.areas || {})) AREA_LABELS[k] = label;
+}
+
+// ---------- firm settings ----------
+// The firm's settings (practice areas, urgency rules, email wording) are saved in this browser
+// and sent with every request. The server checks them every time (lib/settings.js), so
+// nothing here is trusted. null means "use the defaults".
+const FirmSettings = {
+  load() {
+    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || null; } catch { return null; }
+  },
+  save(s) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
+  },
+  reset() {
+    try { localStorage.removeItem(SETTINGS_KEY); } catch {}
+  },
 };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -146,8 +175,9 @@ function outcomeHeadline(a) {
 }
 
 async function firmApi(payload) {
+  const settings = payload.settings === undefined ? FirmSettings.load() : payload.settings;
   const res = await fetch("/api/triage", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, ...(settings ? { settings } : {}) }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

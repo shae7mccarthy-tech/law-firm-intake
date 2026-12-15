@@ -116,7 +116,49 @@
   .records th { font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--paper); }
   .error { color: var(--red); font-size: 14px; margin-top: 10px; }
 
+
+  /* settings */
+  .set-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; margin-bottom: 16px; }
+  .card h3 { margin: 0 0 4px; font: 400 21px/1.2 var(--serif); letter-spacing: -.2px; }
+  .card > p.hint { margin-top: 4px; }
+  .fixed { position: sticky; top: 16px; }
+  .fixed ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink-2); }
+  .fixed li { margin-bottom: 6px; }
+  label.f { display: block; margin: 12px 0 0; font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  label.f input, label.f textarea { display: block; width: 100%; margin-top: 7px; font: 400 14px/1.45 var(--sans); color: var(--ink); letter-spacing: 0; text-transform: none; border: 1px solid var(--line-2); border-radius: 4px; padding: 9px 10px; background: var(--card); }
+  label.f textarea { min-height: 76px; resize: vertical; }
+  label.f small { display: block; margin-top: 5px; font: 400 12px/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .area { border: 1px solid var(--line); border-radius: 6px; margin-top: 10px; }
+  .area > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+  .area > summary::-webkit-details-marker { display: none; }
+  .area > summary .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  .area > summary .nm { font-weight: 500; }
+  .area > summary .hd { color: var(--muted); font-size: 13px; margin-left: auto; text-align: right; }
+  .area.off > summary .nm { color: var(--faint); text-decoration: line-through; }
+  .area .inner { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+  .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+  .linkbtn { background: none; border: 0; padding: 0; color: var(--ink-2); text-decoration: underline; font: 400 13px/1 var(--sans); }
+  .linkbtn.red { color: var(--red); }
+  .tpl { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
+  .tpl:first-of-type { border-top: 0; margin-top: 4px; padding-top: 4px; }
+  .tpl h4 { margin: 0; font: 500 14px/1.3 var(--sans); display: flex; justify-content: space-between; gap: 10px; }
+  .ph { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .ph button { font: 400 11.5px/1 var(--mono); padding: 5px 7px; border: 1px solid var(--line-2); border-radius: 3px; background: var(--paper); color: var(--ink-2); }
+  .preview { margin-top: 10px; }
+  .preview .quote { font-size: 13px; }
+  .savebar { position: sticky; bottom: 0; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(4px); border-top: 1px solid var(--line); padding: 12px 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; z-index: 2; }
+  .warnings { background: var(--amber-soft); border: 1px solid #e9dcbf; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; font-size: 13.5px; color: var(--amber); }
+  .warnings ul { margin: 6px 0 0; padding-left: 18px; }
+  .ok-note { color: var(--green); font-size: 13px; }
+
   @media (max-width: 860px) {
+    .set-grid { grid-template-columns: 1fr; }
+    .fixed { position: static; }
+    .row2 { grid-template-columns: 1fr; }
+    .savebar { gap: 8px; }
+    .savebar .btn { padding: 10px 12px; font-size: 13px; }
     header, .demo-banner { padding-left: 18px; padding-right: 18px; }
     .wrap { padding: 0 18px; }
     .intro h2 { font-size: 34px; }
@@ -154,6 +196,7 @@
     <button class="tab" role="tab" data-view="matters">Matters <span class="n" id="nMatters">0</span></button>
     <button class="tab" role="tab" data-view="inbox">Inbox <span class="n" id="nInbox">0</span></button>
     <button class="tab" role="tab" data-view="simulate">Simulate</button>
+    <button class="tab" role="tab" data-view="settings">Settings</button>
   </nav>
 
   <section class="view" id="view-diary">
@@ -196,6 +239,34 @@
     <div class="simbar" style="margin-top:34px">
       <button class="btn danger" id="resetFirm">Reset the firm</button>
       <span class="meta">Clears this browser's diary, matters and inbox.</span>
+    </div>
+  </section>
+
+  <section class="view" id="view-settings" hidden>
+    <p style="max-width:680px;margin:0 0 18px;color:var(--ink-2)">Set up the agent for this firm: which work you take on, who handles it, what counts as urgent, and the wording of every email clients get. No code. Changes apply to the next enquiry. In this demo they're saved in this browser only.</p>
+    <div id="setWarnings"></div>
+    <div class="set-grid">
+      <div id="setForm"><div class="empty">Loading settings…</div></div>
+      <aside class="card fixed">
+        <span class="eyebrow">Always on</span>
+        <h3 style="margin-top:8px">What settings can't change</h3>
+        <p class="hint" style="margin:6px 0 0">These are enforced in code, so no setting can switch them off.</p>
+        <ul>
+          <li>A conflict check runs before anything is booked. A possible conflict always goes to a person.</li>
+          <li>If someone may be in danger, the enquiry goes to a person straight away, is never put in the diary, and the client is told to call 999.</li>
+          <li>Urgent matters are only booked in the next two working days, and a solicitor is alerted.</li>
+          <li>The agent never writes its own words to a client. It can only send your five emails below.</li>
+          <li>Every client email ends with "This message is not legal advice, and we have not yet agreed to act for you."</li>
+          <li>Emails can't contain links or email addresses, and at most three go to a client per enquiry.</li>
+          <li>Your urgency rules can make an enquiry more urgent, never less.</li>
+        </ul>
+      </aside>
+    </div>
+    <div class="savebar">
+      <button class="btn" id="saveSettings">Save settings</button>
+      <button class="btn secondary" id="previewSettings">Check and preview emails</button>
+      <button class="btn danger" id="resetSettings">Restore all defaults</button>
+      <span class="meta" id="setStatus"></span>
     </div>
   </section>
 </div>
@@ -263,7 +334,7 @@ function renderChips() {
   if (!firm) return;
   const depts = Object.entries(firm.departments);
   $("deptChips").innerHTML = [`<button class="chip" data-dept="all" aria-pressed="${deptFilter === "all"}">All departments</button>`]
-    .concat(depts.map(([k, d]) => `<button class="chip" data-dept="${k}" aria-pressed="${deptFilter === k}"><span class="sw" style="background:${AREA_COLOURS[k]}"></span>${esc(d.label)} · ${esc(d.head)}</button>`)).join("");
+    .concat(depts.map(([k, d]) => `<button class="chip" data-dept="${k}" aria-pressed="${deptFilter === k}"><span class="sw" style="background:${areaColour(k)}"></span>${esc(d.label)} · ${esc(d.head)}</button>`)).join("");
   $("deptChips").querySelectorAll("[data-dept]").forEach((b) => b.addEventListener("click", () => { deptFilter = b.dataset.dept; renderChips(); renderDiary(); }));
   $("diaryHint").textContent = deptFilter === "all"
     ? "Showing every department. Pick one to see its diary in detail and block out time."
@@ -271,7 +342,7 @@ function renderChips() {
 }
 
 function renderDiary() {
-  if (!windowInfo) return;
+  if (!windowInfo || !firm) return;
   const byKey = new Map();
   for (const e of store.entries) {
     const k = e.slot_id;
@@ -281,19 +352,20 @@ function renderDiary() {
   $("week").innerHTML = windowInfo.days.map((day) => {
     const slots = windowInfo.times.map((time) => {
       const id = `${day.date}T${time}`;
-      const here = (byKey.get(id) || []);
+      // Only departments the firm has switched on in its settings.
+      const here = (byKey.get(id) || []).filter((e) => e.kind === "booking" || firm.departments[e.area]);
       if (deptFilter === "all") {
         const pills = here
           .sort((a, b) => (a.kind === "booking" ? -1 : 1) - (b.kind === "booking" ? -1 : 1))
           .map((e) => e.kind === "booking"
-            ? `<span class="pill" style="--c:${AREA_COLOURS[e.area]}"><b>${esc(e.client)}</b> · ${esc(AREA_LABELS[e.area])}</span>`
-            : `<span class="pill busy" style="--c:${AREA_COLOURS[e.area]}">${esc(AREA_LABELS[e.area])}: ${esc(e.note || "Busy")}</span>`).join("");
+            ? `<span class="pill" style="--c:${areaColour(e.area)}"><b>${esc(e.client)}</b> · ${esc(AREA_LABELS[e.area])}</span>`
+            : `<span class="pill busy" style="--c:${areaColour(e.area)}">${esc(AREA_LABELS[e.area])}: ${esc(e.note || "Busy")}</span>`).join("");
         return `<div class="slot"><span class="t">${time}</span><div>${pills || `<span class="label" style="color:var(--faint)">All free</span>`}</div></div>`;
       }
       const e = here.find((x) => x.area === deptFilter);
       if (!e) return `<button class="slot free" data-block="${id}"><span class="t">${time}</span><span class="label">Free</span></button>`;
       if (e.kind === "busy") return `<button class="slot busy" data-block="${id}"><span class="t">${time}</span><span>${esc(e.note || "Busy")}</span></button>`;
-      return `<button class="slot booking" style="--c:${AREA_COLOURS[e.area]}" data-matter="${esc(e.matter_id)}"><span class="t">${time}</span><span><span class="who">${esc(e.client)}</span><br><span class="what">${esc(e.note || "")}</span></span></button>`;
+      return `<button class="slot booking" style="--c:${areaColour(e.area)}" data-matter="${esc(e.matter_id)}"><span class="t">${time}</span><span><span class="who">${esc(e.client)}</span><br><span class="what">${esc(e.note || "")}</span></span></button>`;
     }).join("");
     return `<div class="day"><h4>${esc(day.label)}</h4>${slots}</div>`;
   }).join("");
@@ -436,9 +508,226 @@ $("resetFirm").addEventListener("click", () => {
   renderAll();
 });
 
+// ---------- settings ----------
+// The form is drawn from a draft copy of the settings. Every save or preview sends the draft
+// to the server, which checks each field (lib/settings.js) and sends back what it accepted.
+// Only the accepted version is stored.
+let setMeta = null;   // defaults, placeholders, template names, fixed text from the server
+let draft = null;
+let previews = {};
+
+async function openSettings() {
+  if (draft) return;
+  try {
+    const data = await firmApi({ action: "settings" });
+    setMeta = data;
+    draft = data.settings;
+    previews = data.previews;
+    renderSettings(data.warnings);
+  } catch (err) {
+    $("setForm").innerHTML = `<div class="error">Couldn't load settings: ${esc(err.message)}</div>`;
+  }
+}
+
+const lines = (arr) => esc((arr || []).join("\n"));
+const fld = (label, html, help = "") => `<label class="f">${label}${html}${help ? `<small>${help}</small>` : ""}</label>`;
+
+function renderSettings(warnings = []) {
+  $("setWarnings").innerHTML = warnings.length
+    ? `<div class="warnings"><b>Some changes weren't accepted.</b><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : "";
+  const d = draft;
+  const areas = d.practice_areas.map((a, i) => `
+    <details class="area ${a.enabled ? "" : "off"}" data-area="${i}">
+      <summary>
+        <span class="sw" style="background:${areaColour(a.key)}"></span>
+        <span class="nm">${esc(a.label)}</span>
+        <span class="hd">${a.enabled ? esc(a.head) : "Switched off: referred elsewhere"}</span>
+      </summary>
+      <div class="inner">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px">
+          <label class="switch"><input type="checkbox" data-k="enabled" ${a.enabled ? "checked" : ""}> We take on this work</label>
+          ${a.custom ? `<button class="linkbtn red" data-remove="${i}">Remove this area</button>` : ""}
+        </div>
+        <div class="row2">
+          ${fld("Name", `<input data-k="label" value="${esc(a.label)}" maxlength="40">`)}
+          ${fld("Head of department", `<input data-k="head" value="${esc(a.head)}" maxlength="80">`)}
+        </div>
+        ${fld("Head's email (for urgent alerts)", `<input data-k="email" type="email" value="${esc(a.email)}">`)}
+        ${fld("What belongs here", `<textarea data-k="description" maxlength="240" style="min-height:56px">${esc(a.description)}</textarea>`, "Triage uses this to decide which department an enquiry goes to.")}
+        ${fld("Documents the agent may ask clients for", `<textarea data-k="documents">${lines(a.documents)}</textarea>`, "One per line, up to 8. The agent can only pick from this list.")}
+        ${a.custom ? fld("Words that point to this area", `<textarea data-k="keywords" style="min-height:56px">${lines(a.keywords)}</textarea>`, "One per line. Used by demo mode, which matches words instead of reading the enquiry.") : ""}
+      </div>
+    </details>`).join("");
+
+  const tpls = Object.keys(setMeta.template_names).map((k) => {
+    const t = d.templates[k];
+    const p = previews[k];
+    return `<div class="tpl" data-tpl="${k}">
+      <h4>${esc(setMeta.template_names[k])}<button class="linkbtn" data-restore="${k}">Restore standard wording</button></h4>
+      ${fld("Subject", `<input data-k="subject" value="${esc(t.subject)}" maxlength="120">`)}
+      ${fld("Message", `<textarea data-k="body" style="min-height:120px" maxlength="1500">${esc(t.body)}</textarea>`, "The sign-off, your firm name and the not-legal-advice line are added underneath automatically.")}
+      <div class="ph">${setMeta.template_placeholders[k].map((ph) => `<button type="button" data-insert="{${ph}}" title="${esc(setMeta.placeholders[ph])}">{${ph}}</button>`).join("")}</div>
+      ${p ? `<details class="preview"><summary class="meta" style="cursor:pointer">Preview with example details</summary><div class="quote"><b>${esc(p.subject)}</b>\n\n${esc(p.text)}</div></details>` : ""}
+    </div>`;
+  }).join("");
+
+  $("setForm").innerHTML = `
+    <div class="card">
+      <h3>Firm</h3>
+      <p class="hint">Shown in every email and to staff.</p>
+      ${fld("Firm name", `<input id="sFirmName" value="${esc(d.firm_name)}" maxlength="80">`)}
+      <div class="row2">
+        ${fld("Practice manager", `<input id="sSupName" value="${esc(d.supervisor.name)}" maxlength="80">`, "Gets every escalation: conflicts, emergencies and anything the agent is unsure about.")}
+        ${fld("Practice manager's email", `<input id="sSupEmail" type="email" value="${esc(d.supervisor.email)}">`)}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Practice areas</h3>
+      <p class="hint">Enquiries for an area you switch off get a polite referral to the Law Society's Find a Solicitor service. Add your own areas if you do other work.</p>
+      <div id="sAreas">${areas}</div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+        <label class="f" style="margin:0;flex:1;min-width:200px">New practice area<input id="sNewArea" placeholder="e.g. Immigration" maxlength="40"></label>
+        <button class="btn secondary" id="sAddArea" style="padding:10px 14px">Add</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Urgency rules</h3>
+      <p class="hint">Triage already treats deadlines within about 14 days, limitation risks, arrests, evictions, completion dates at risk and court papers as urgent. Add anything your firm always wants seen the same day.</p>
+      ${fld("Always treat as urgent if the enquiry mentions", `<textarea id="sPhrases" placeholder="section 21&#10;completion this week&#10;tribunal">${lines(d.urgency.urgent_phrases)}</textarea>`, "One phrase per line. Checked in code as well as by the AI, so a match is never missed.")}
+      ${fld("Anything else triage should treat as urgent", `<textarea id="sGuidance" maxlength="600" style="min-height:60px" placeholder="e.g. Any enquiry from a landlord about a tenant who has stopped paying.">${esc(d.urgency.guidance)}</textarea>`, "Plain English, read by the AI. It can only make enquiries more urgent.")}
+    </div>
+
+    <div class="card">
+      <h3>Client emails</h3>
+      <p class="hint">The agent picks which of these to send. It can't change the words. Click a tag to add it where your cursor is.</p>
+      ${tpls}
+    </div>`;
+
+  // Wire up the form.
+  document.querySelectorAll("#sAreas [data-k=enabled]").forEach((c) => c.addEventListener("change", () => {
+    c.closest(".area").classList.toggle("off", !c.checked);
+  }));
+  document.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", (e) => {
+    e.preventDefault();
+    collectSettings();
+    draft.practice_areas.splice(Number(b.dataset.remove), 1);
+    renderSettings();
+    $("setStatus").textContent = "Not saved yet.";
+  }));
+  $("sAddArea").addEventListener("click", () => {
+    const label = $("sNewArea").value.trim();
+    if (!label) return;
+    collectSettings();
+    const key = label.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30);
+    draft.practice_areas.push({ key, label, enabled: true, custom: true, description: "", head: "", email: "", documents: [], keywords: [label.toLowerCase()] });
+    renderSettings();
+    const el = document.querySelector(`[data-area="${draft.practice_areas.length - 1}"]`);
+    if (el) { el.open = true; el.querySelector("[data-k=description]").focus(); }
+    $("setStatus").textContent = "Describe the new area, then save.";
+  });
+  document.querySelectorAll("[data-restore]").forEach((b) => b.addEventListener("click", (e) => {
+    e.preventDefault();
+    const box = b.closest(".tpl");
+    const t = setMeta.defaults.templates[b.dataset.restore];
+    box.querySelector("[data-k=subject]").value = t.subject;
+    box.querySelector("[data-k=body]").value = t.body;
+    $("setStatus").textContent = "Not saved yet.";
+  }));
+  // Remember the last field typed in, so a placeholder tag goes there.
+  let lastField = null;
+  document.querySelectorAll(".tpl [data-k]").forEach((f) => f.addEventListener("focus", () => (lastField = f)));
+  document.querySelectorAll("[data-insert]").forEach((b) => b.addEventListener("mousedown", (e) => e.preventDefault()));
+  document.querySelectorAll("[data-insert]").forEach((b) => b.addEventListener("click", () => {
+    const f = lastField && lastField.closest(".tpl") === b.closest(".tpl") ? lastField : b.closest(".tpl").querySelector("[data-k=body]");
+    const at = f.selectionStart ?? f.value.length;
+    f.value = f.value.slice(0, at) + b.dataset.insert + f.value.slice(f.selectionEnd ?? at);
+    f.focus();
+    f.selectionStart = f.selectionEnd = at + b.dataset.insert.length;
+  }));
+  $("setForm").addEventListener("input", () => ($("setStatus").textContent = "Not saved yet."), { once: true });
+}
+
+// Read the form back into the draft.
+function collectSettings() {
+  const v = (id) => $(id).value;
+  const split = (t) => t.split("\n").map((x) => x.trim()).filter(Boolean);
+  draft.firm_name = v("sFirmName");
+  draft.supervisor = { name: v("sSupName"), email: v("sSupEmail") };
+  document.querySelectorAll("[data-area]").forEach((el) => {
+    const a = draft.practice_areas[Number(el.dataset.area)];
+    const get = (k) => el.querySelector(`[data-k=${k}]`);
+    a.enabled = get("enabled").checked;
+    for (const k of ["label", "head", "email", "description"]) a[k] = get(k).value;
+    a.documents = split(get("documents").value);
+    if (get("keywords")) a.keywords = split(get("keywords").value);
+  });
+  draft.urgency = { urgent_phrases: split(v("sPhrases")), guidance: v("sGuidance") };
+  document.querySelectorAll("[data-tpl]").forEach((el) => {
+    draft.templates[el.dataset.tpl] = { subject: el.querySelector("[data-k=subject]").value, body: el.querySelector("[data-k=body]").value };
+  });
+  return draft;
+}
+
+async function checkSettings(save) {
+  collectSettings();
+  $("saveSettings").disabled = $("previewSettings").disabled = true;
+  $("setStatus").innerHTML = `<span class="spinner"></span> Checking…`;
+  try {
+    const data = await firmApi({ action: "settings", settings: draft });
+    previews = data.previews;
+    if (save) {
+      draft = data.settings;
+      FirmSettings.save(draft);
+      await loadFirm();
+      $("firmName").textContent = firm.name;
+      renderAll();
+    }
+    renderSettings(data.warnings);
+    $("setStatus").innerHTML = save
+      ? `<span class="ok-note">Saved. The next enquiry uses these settings.</span>`
+      : data.warnings.length ? "Some changes need fixing before they can be saved." : "All fine. Previews updated, not saved yet.";
+    if (!save) document.querySelectorAll(".preview").forEach((p) => (p.open = true));
+  } catch (err) {
+    $("setStatus").innerHTML = `<span style="color:var(--red)">${esc(err.message)}</span>`;
+  }
+  $("saveSettings").disabled = $("previewSettings").disabled = false;
+}
+
+$("saveSettings").addEventListener("click", () => checkSettings(true));
+$("previewSettings").addEventListener("click", () => checkSettings(false));
+let resetSetArmed = false;
+$("resetSettings").addEventListener("click", async () => {
+  if (!resetSetArmed) {
+    resetSetArmed = true;
+    $("resetSettings").textContent = "Tap again to confirm";
+    setTimeout(() => { resetSetArmed = false; $("resetSettings").textContent = "Restore all defaults"; }, 4000);
+    return;
+  }
+  resetSetArmed = false;
+  $("resetSettings").textContent = "Restore all defaults";
+  FirmSettings.reset();
+  draft = null;
+  await loadFirm();
+  $("firmName").textContent = firm.name;
+  renderAll();
+  await openSettings();
+  $("setStatus").innerHTML = `<span class="ok-note">Back to the standard settings.</span>`;
+});
+document.querySelector('[data-view="settings"]').addEventListener("click", openSettings);
+
 // ---------- start ----------
-firmApi({ action: "firm" }).then((data) => {
-  firm = data.firm; windowInfo = data.window;
+function loadFirm() {
+  return firmApi({ action: "firm" }).then((data) => {
+    firm = data.firm; windowInfo = data.window;
+    applyFirmLabels(firm);
+    if (deptFilter !== "all" && !firm.departments[deptFilter]) deptFilter = "all";
+    return data;
+  });
+}
+
+loadFirm().then((data) => {
   if (data.demo) $("demoBanner").hidden = false;
   $("firmName").textContent = firm.name;
   store = FirmStore.ensureSeed(FirmStore.load(), windowInfo);
