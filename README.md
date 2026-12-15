@@ -78,6 +78,22 @@ With the default settings, every prompt is word for word what it was before sett
 
 In the demo, settings are saved in the visitor's browser and sent with each request, like the diary. Because of that, emails built from customised settings are always simulated, never sent, so nobody can use the demo to email arbitrary text (set `SEND_WITH_CUSTOM_SETTINGS=1` to override in a private deployment). A real deployment would store settings per firm behind a staff login.
 
+## The document chasing agent
+
+Once the firm agrees to act, someone has to collect ID, proof of address, the signed client care letter and whatever else the matter needs, then chase it, often for weeks. The **Documents** tab in the back office runs a second agent that does this (`lib/documents.js`, `api/documents.js`):
+
+1. **Asks for the right list.** Every file gets photo ID, proof of address and the signed client care letter, plus what the matter needs: source of funds for conveyancing, the will and death certificate for probate, the signed no win, no fee agreement for personal injury, and so on.
+2. **Checks each document as it arrives**, and if one can't be accepted (expired ID, a bill older than three months, unsigned, pages missing) tells the client why, in fixed wording. In the demo you pick what the client sends; a real deployment would use a document reader or ID verification service.
+3. **Chases on a schedule.** Reminders go two working days apart, never at weekends or on bank holidays. The third reminder says the solicitor will call, and two working days later the fee earner is told the file has stalled.
+4. **Reads the client's replies with Claude.** "I'm away until the 29th" pauses reminders until then (at most 14 days). A question, a missing document or an unhappy client goes straight to the fee earner, and chasing stops.
+5. **Tells the fee earner when the file is complete**, and stops.
+
+Guardrails, in code: clients only get fixed templates with no links; at most one unprompted email a day; three reminders at most and a hard cap per file; a document rejected twice goes to a person rather than a second automated "no"; the AI can only pick one of five intents, and if it's unavailable a person reads the reply. Emails from this agent are always simulated in the demo.
+
+Press **Play** to watch three clients over two weeks (including Christmas): one sends everything after an out-of-date bill is turned away, one asks for time over Christmas, and one goes quiet until the fee earner is alerted. `npm test` includes 16 tests for these rules.
+
+![document chasing](docs/screenshot-documents.png)
+
 ## How it works
 
 ```
@@ -176,7 +192,8 @@ Without an API key it runs in **demo mode**, using the keyword baseline so you c
 
 - Connect the diary to Google Calendar or Cal.com, and the conflict check and matters to Clio
 - Trigger the agent from the firm's enquiries inbox as well as the web form
-- Scheduled follow-ups: chase clients who haven't sent documents, and send a morning summary to each department
+- Run the document agent on a real schedule against stored files, with a real document reader for the checks
+- Send a morning summary to each department
 - Store runs in a database so each enquiry has a persistent history
 - Grow both eval sets using real (anonymised) enquiries from a pilot firm
 
