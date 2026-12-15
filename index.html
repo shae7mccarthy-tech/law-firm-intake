@@ -363,6 +363,7 @@ function renderAgent(a) {
     <p class="agent-outcome">${outcomeHeadline(a)}</p>
     <span class="sheet-status">Each step below was chosen by the agent. Anything marked "safety net" was done by code because the agent missed it.</span>
     ${renderSteps(a.trail)}
+    ${a.sync?.length ? `<div class="field"><b>Copied to the firm's systems</b>${renderSync(a.sync)}</div>` : ""}
     ${emails ? `<div class="field"><b>What the client received</b>${emails}</div>` : ""}
   </div>`;
   $("agentCard").hidden = false;
