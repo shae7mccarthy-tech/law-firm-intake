@@ -3,17 +3,22 @@
 // checked by lib/settings.js, defaults used if missing).
 // { action: "firm" }                                                    -> { firm, window, demo }
 // { action: "settings", settings }                                      -> { settings, warnings, previews, defaults, ... }
-// { action: "assess", enquiry }                                         -> { assessment, demo }
+// { action: "assess", enquiry, language }                               -> { assessment, demo }
 // { action: "submit", enquiry, answers, contact, assessment, diary }    -> { summary, agent, demo }
 // { action: "simulate", enquiry, contact, diary }                       -> { assessment, summary, agent, demo }
 // { action: "missed_call", phone, received_at }                         -> { text, office, firm_name }
 // "submit" and "simulate" also take "channel" ("web" or "sms": the client replied to our
 // missed-call text) and "received_at" (when the enquiry arrived; the demo uses this to show
 // out-of-hours handling during the day). See lib/hours.js.
+// { action: "integrations", connect? }                                   -> { connectors, busy? }
+// "submit" and "simulate" also take "integrations": { diary, case }, the firm's connected
+// systems (lib/integrations.js). The agent's result is then copied there: agent.sync.
 //
 // "submit" writes the fee-earner note AND runs the agent in one server-side request, so an
 // enquiry can't be lost if the visitor closes the tab halfway, and the note is never taken
 // from the browser. "diary" is the visitor's own simulated diary (see lib/calendar.js).
+// "language" (optional, "en" or "cy") is the language the visitor picked on the form. A visitor
+// who writes in Welsh is treated as Welsh-speaking even without it (lib/language.js).
 // Works as a Vercel serverless function and with the local server.js.
 
 import { assessEnquiry, summariseEnquiry, isDemoMode } from "../lib/triage.js";
@@ -22,6 +27,7 @@ import { runAgent, runMockAgent } from "../lib/agent.js";
 import { diaryWindow } from "../lib/calendar.js";
 import { FIRM } from "../lib/firm.js";
 import { officeStatus, receivedAt, missedCallText, OFFICE_HOURS, ON_CALL } from "../lib/hours.js";
+import { connectorList, importBusyTimes, syncToFirmSystems, CONNECTORS } from "../lib/integrations.js";
 import { cleanSettings, defaultSettings, previewTemplates, enabledAreas, PLACEHOLDERS, TEMPLATE_RULES, TEMPLATE_NAMES, FOOTER, POLICE_STATION_LINE, LIMITS } from "../lib/settings.js";
 
 const MAX_ENQUIRY = 4000;
@@ -98,6 +104,13 @@ export default async function handler(req, res) {
     });
   }
 
+  // Diary and case system connections: what's available, and the busy times read from a
+  // diary when it's first connected. Uses no AI, so not rate limited.
+  if (body.action === "integrations") {
+    const id = CONNECTORS[body.connect] ? body.connect : null;
+    return send(res, 200, { connectors: connectorList(), busy: id ? importBusyTimes(id, diaryWindow()) : undefined });
+  }
+
   if (rateLimited(req)) {
     return send(res, 429, { error: "Too many enquiries from this connection. Please try again later or call the office." });
   }
@@ -116,16 +129,17 @@ export default async function handler(req, res) {
     phone: String(body.contact?.phone || "").slice(0, 40),
   };
   const diary = Array.isArray(body.diary) ? body.diary : [];
+  const language = body.language === "cy" ? "cy" : undefined;
 
   try {
     if (body.action === "assess") {
-      const assessment = await assessEnquiry(enquiry, { settings });
+      const assessment = await assessEnquiry(enquiry, { settings, language });
       return send(res, 200, { assessment, demo: isDemoMode() });
     }
 
     if (body.action === "submit" || body.action === "simulate") {
-      const assessment = body.action === "simulate" ? await assessEnquiry(enquiry, { settings }) : body.assessment;
-      const summary = await summariseEnquiry({ enquiry, answers, contact, assessment }, { settings });
+      const assessment = body.action === "simulate" ? await assessEnquiry(enquiry, { settings, language }) : body.assessment;
+      const summary = await summariseEnquiry({ enquiry, answers, contact, assessment }, { settings, language });
       const at = receivedAt(body.received_at);
       const office = officeStatus(at);
       const channel = body.channel === "sms" ? "sms" : "web";
@@ -138,6 +152,13 @@ export default async function handler(req, res) {
         console.error("Agent failed:", err);
         await logToSheet({ contact, enquiry, summary, status: "needs_review", agent_note: `Agent failed: ${err.message}` });
         return send(res, 500, { error: "Your enquiry has been received, but something went wrong. We'll be in touch." });
+      }
+      // Copy the result to the firm's diary and case system. Never fails the enquiry.
+      try {
+        agent.sync = await syncToFirmSystems({ integrations: body.integrations, settings, contact, enquiry, summary, agent });
+      } catch (err) {
+        console.error("Sync failed:", err);
+        agent.sync = [];
       }
       return send(res, 200, { assessment: body.action === "simulate" ? assessment : undefined, summary, agent, demo: isDemoMode() });
     }

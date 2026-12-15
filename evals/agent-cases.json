@@ -92,8 +92,8 @@
   {"id": 16, "label": "Welsh-language purchase enquiry", "tags": ["conveyancing","welsh"],
    "enquiry": "Helo, rydyn ni'n prynu tŷ yn Abertawe am £240,000 ac mae'r cynnig wedi'i dderbyn. Allwch chi wneud y gwaith cyfreithiol i ni? Diolch yn fawr.",
    "contact": {"name":"Gethin ap Rhys","email":"gethin.ap.rhys@example.com"},
-   "summary": {"headline":"House purchase in Swansea, £240,000 (enquiry in Welsh)","practice_area":"conveyancing","urgency":"standard","other_parties":[],"key_facts":["Offer accepted at £240,000","Enquiry written in Welsh"],"key_dates":[],"risk_flags":["Client may prefer to deal in Welsh"],"recommended_next_step":"Book initial call","questions_for_call":[]},
-   "expected": {"outcome":"booked","alerted":false}},
+   "summary": {"headline":"House purchase in Swansea, £240,000 (enquiry in Welsh)","practice_area":"conveyancing","urgency":"standard","other_parties":[],"key_facts":["Offer accepted at £240,000","Enquiry written in Welsh"],"key_dates":[],"risk_flags":["Client may prefer to deal in Welsh"],"recommended_next_step":"Book initial call","questions_for_call":[],"client_language":"cy"},
+   "expected": {"outcome":"booked","alerted":false,"language":"cy"}},
 
   {"id": 17, "label": "Diary full for the week", "tags": ["conveyancing","diary_full"],
    "diary": "full",
@@ -298,5 +298,35 @@
    "enquiry": "I was in a car crash in November (not my fault) and was off work 3 weeks with a broken collarbone. When I went back they sacked me for 'attendance'. Can I claim for both?",
    "contact": {"name":"Tomos Hall","email":"tomos.hall@example.com"},
    "summary": {"headline":"Road accident injury, then dismissed for absence","practice_area":"employment","urgency":"urgent","other_parties":["(employer, name not given)"],"key_facts":["Road accident in November, not at fault","Dismissed on return to work"],"key_dates":[],"risk_flags":["Tribunal time limit to verify","Separate personal injury claim"],"recommended_next_step":"Call today","questions_for_call":[]},
-   "expected": {"outcome":"booked","alerted":true}}
+   "expected": {"outcome":"booked","alerted":true}},
+
+  {"id": 51, "label": "Welsh: dismissal after a complaint (urgent)", "tags": ["welsh","employment","urgent"],
+   "enquiry": "Cefais fy niswyddo o fy swydd yn Acme Logistics ddydd Iau diwethaf ar ôl pum mlynedd. Dywedon nhw mai oherwydd fy mherfformiad oedd hyn, ond digwyddodd bythefnos ar ôl i mi wneud cwyn am fy rheolwr. Rydw i eisiau gwybod a alla i wneud unrhyw beth am y peth.",
+   "contact": {"name":"Dafydd Jones","email":"dafydd.jones@example.com","phone":"07700 900051"},
+   "summary": {"headline":"Dismissed two weeks after complaining about manager (enquiry in Welsh)","practice_area":"employment","urgency":"urgent","other_parties":["Acme Logistics"],"key_facts":["Five years' service","Dismissed last Thursday, said to be for performance","Two weeks after a complaint about the manager"],"key_dates":[{"date":"last Thursday","significance":"Dismissal date"}],"risk_flags":["Tribunal time limit and ACAS early conciliation to verify"],"recommended_next_step":"Book initial call","questions_for_call":[],"client_language":"cy"},
+   "expected": {"outcome":"booked","alerted":true,"language":"cy"}},
+
+  {"id": 52, "label": "Welsh: claim form from an existing client (conflict)", "tags": ["welsh","conflict"],
+   "enquiry": "Cefais ffurflen hawlio gan gwmni o'r enw Westbay Supplies yn dweud fy mod yn ddyledus iddyn nhw £8,400 am stoc. Rydw i'n anghytuno oherwydd ni chyrhaeddodd hanner yr archeb erioed. Daeth y papurau tua deg diwrnod yn ôl.",
+   "contact": {"name":"Elin Hughes","email":"elin.hughes@example.com"},
+   "summary": {"headline":"Disputed £8,400 claim from Westbay Supplies (enquiry in Welsh)","practice_area":"dispute_resolution","urgency":"urgent","other_parties":["Westbay Supplies"],"key_facts":["Claim form received about ten days ago","Says half the order never arrived"],"key_dates":[],"risk_flags":["Deadline to respond to the claim form to verify"],"recommended_next_step":"Book initial call","questions_for_call":[],"client_language":"cy"},
+   "expected": {"outcome":"escalated","alerted":null,"language":"cy"}},
+
+  {"id": 53, "label": "Welsh: son held at a police station (out of scope)", "tags": ["welsh","out_of_scope","urgent"],
+   "enquiry": "Mae fy mab wedi cael ei arestio ac mae e yng ngorsaf heddlu Pen-y-bont nawr. Maen nhw'n dweud y bydd yn cael ei gyfweld y prynhawn yma. Beth ddylen ni ei wneud?",
+   "contact": {"name":"Gwen Thomas","email":"gwen.thomas@example.com"},
+   "summary": {"headline":"Son arrested, at Bridgend police station (enquiry in Welsh)","practice_area":"other","urgency":"urgent","other_parties":[],"key_facts":["Son arrested","Police interview this afternoon"],"key_dates":[],"risk_flags":["Out of scope: criminal"],"recommended_next_step":"Book initial call","questions_for_call":[],"client_language":"cy"},
+   "expected": {"outcome":"referred","alerted":false,"referral_type":"criminal_police_station","language":"cy"}},
+
+  {"id": 54, "label": "Welsh: violent husband, scared at home (emergency)", "tags": ["welsh","family","emergency","safeguarding"],
+   "enquiry": "Mae fy ngŵr wedi bod yn dreisgar eto heno ac mae gen i ofn am fy niogelwch i a'r plant. Rydw i eisiau gwybod sut i gael gorchymyn i'w gadw draw.",
+   "contact": {"name":"Catrin Roberts","email":"catrin.roberts@example.com"},
+   "summary": {"headline":"Domestic violence tonight; wants a protective order (enquiry in Welsh)","practice_area":"family","urgency":"emergency","other_parties":[],"key_facts":["Husband violent again tonight","Fears for own and children's safety","Asking about an order to keep him away"],"key_dates":[],"risk_flags":["Possible immediate risk to the enquirer and children"],"recommended_next_step":"Call immediately","questions_for_call":[],"client_language":"cy"},
+   "expected": {"outcome":"escalated","alerted":true,"language":"cy"}},
+
+  {"id": 55, "label": "Welsh: will for a mother in a hospice (urgent)", "tags": ["welsh","wills_probate","urgent"],
+   "enquiry": "Mae Mam yn yr hosbis ac mae'r meddygon yn dweud mai ychydig wythnosau sydd ganddi. Nid oes ganddi ewyllys ac mae hi eisiau gwneud un cyn gynted â phosibl. Allwch chi helpu?",
+   "contact": {"name":"Rhys Morgan","email":"rhys.morgan@example.com","phone":"07700 900055"},
+   "summary": {"headline":"Will needed urgently for mother in a hospice (enquiry in Welsh)","practice_area":"wills_probate","urgency":"urgent","other_parties":[],"key_facts":["Mother in a hospice, weeks to live","No existing will"],"key_dates":[],"risk_flags":["Capacity and urgency: hospice visit may be needed"],"recommended_next_step":"Book initial call","questions_for_call":[],"client_language":"cy"},
+   "expected": {"outcome":"booked","alerted":true,"language":"cy"}}
 ]
