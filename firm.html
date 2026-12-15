@@ -152,6 +152,37 @@
   .warnings { background: var(--amber-soft); border: 1px solid #e9dcbf; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; font-size: 13.5px; color: var(--amber); }
   .warnings ul { margin: 6px 0 0; padding-left: 18px; }
   .ok-note { color: var(--green); font-size: 13px; }
+  /* connections */
+  .conn-group { margin-bottom: 26px; }
+  .conn-group h3 { margin: 0 0 4px; font: 400 22px/1.2 var(--serif); letter-spacing: -.2px; }
+  .conn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .conn { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .conn.on { border-color: var(--green); box-shadow: 0 0 0 1px var(--green) inset; }
+  .conn .top { display: flex; gap: 12px; align-items: center; }
+  .conn .nm { font-weight: 600; }
+  .conn .vd { font-size: 12.5px; color: var(--muted); }
+  .conn .st { margin-left: auto; font: 500 10.5px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 6px 8px; border-radius: 4px; background: var(--bg); color: var(--muted); white-space: nowrap; }
+  .conn.on .st { background: var(--green-soft); color: var(--green); }
+  .conn p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+  .conn .acts { display: flex; gap: 10px; align-items: center; margin-top: auto; flex-wrap: wrap; }
+  .conn .acts .btn { padding: 9px 14px; font-size: 13px; }
+  .conn .small { font-size: 12px; color: var(--muted); }
+  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 18px 0 26px; }
+  .flow div { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-size: 13px; color: var(--ink-2); }
+  .flow b { display: block; font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; }
+  .rules { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 14px 18px; font-size: 13.5px; color: var(--ink-2); }
+  .rules ul { margin: 8px 0 0; padding-left: 18px; }
+  .rules li { margin-bottom: 5px; }
+  .modal-bg[hidden] { display: none; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(23,26,24,.45); display: grid; place-items: center; z-index: 50; padding: 18px; }
+  .modal { background: var(--card); border-radius: 8px; max-width: 440px; width: 100%; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .modal h3 { margin: 12px 0 6px; font: 400 22px/1.2 var(--serif); }
+  .modal ul { padding-left: 18px; font-size: 13.5px; color: var(--ink-2); }
+  .modal .acts { display: flex; gap: 10px; margin-top: 18px; }
+  .modal .demo-note { font: 400 11.5px/1.4 var(--mono); color: var(--amber); background: var(--amber-soft); padding: 8px 10px; border-radius: 4px; margin-top: 12px; }
+  .src { display: inline-flex; align-items: center; gap: 4px; font: 400 10.5px/1 var(--mono); color: var(--muted); margin-top: 4px; }
+  .pill .cmark, .slot .cmark { margin-left: 4px; }
+  @media (max-width: 860px) { .conn-grid, .flow { grid-template-columns: 1fr; } }
 
   @media (max-width: 860px) {
     .set-grid { grid-template-columns: 1fr; }
@@ -196,6 +227,7 @@
     <button class="tab" role="tab" data-view="matters">Matters <span class="n" id="nMatters">0</span></button>
     <button class="tab" role="tab" data-view="inbox">Inbox <span class="n" id="nInbox">0</span></button>
     <button class="tab" role="tab" data-view="simulate">Simulate</button>
+    <button class="tab" role="tab" data-view="connections">Connections <span class="n" id="nConn">0</span></button>
     <button class="tab" role="tab" data-view="settings">Settings</button>
   </nav>
 
@@ -207,6 +239,7 @@
       <span><i style="background:#fff;border:1px solid var(--line-2)"></i>Free</span>
       <span><i style="background:repeating-linear-gradient(-45deg,#f3f0ec,#f3f0ec 3px,#e6e1da 3px,#e6e1da 6px)"></i>Busy (hearings, meetings, time you blocked out)</span>
       <span><i style="background:var(--ink)"></i>Booked by the agent</span>
+      <span id="legendConn"></span>
     </div>
   </section>
 
@@ -242,6 +275,36 @@
     </div>
   </section>
 
+  <section class="view" id="view-connections" hidden>
+    <p style="max-width:700px;margin:0;color:var(--ink-2)">Connect the systems your fee earners already use. The agent then books consultations straight into their diaries, reads their busy times so it never double-books a hearing, and files every new enquiry in your case management system with the fee-earner note attached. No re-typing.</p>
+    <div class="flow">
+      <div><b>1 · Enquiry</b>A client writes in on your website, day or night.</div>
+      <div><b>2 · Agent</b>Triage, conflict check, booking, emails, all within your rules.</div>
+      <div><b>3 · Diary</b>The consultation appears in the right fee earner's calendar.</div>
+      <div><b>4 · Case system</b>Contact, pending matter and the intake note, ready for the first call.</div>
+    </div>
+    <div class="conn-group">
+      <span class="eyebrow">Diaries</span>
+      <h3>Where consultations are booked</h3>
+      <div class="conn-grid" id="connDiary"></div>
+    </div>
+    <div class="conn-group">
+      <span class="eyebrow">Case management</span>
+      <h3>Where new enquiries are filed</h3>
+      <div class="conn-grid" id="connCase"></div>
+    </div>
+    <div class="rules">
+      <span class="eyebrow">Always on</span>
+      <ul>
+        <li>Escalated enquiries (a possible conflict, or someone in danger) are never copied anywhere until a person has decided. Your case system never holds a record of someone you may be acting against.</li>
+        <li>Enquiries you don't cover aren't copied at all, so you don't keep personal data you have no use for.</li>
+        <li>The diary event shows only the client's name, the practice area and a reference. The full note goes to the case system, behind its access controls, not to a diary the whole team can see.</li>
+        <li>If a system is down, the enquiry is still handled and recorded here, and the failed copy is flagged on the matter for a person to fix.</li>
+      </ul>
+    </div>
+    <p class="hint" id="connDemo">Demo: sign-ins and syncing are simulated, so you can try this without real accounts. Every matter shows the exact API calls that would be sent. Live connections are switched on per firm during a pilot.</p>
+  </section>
+
   <section class="view" id="view-settings" hidden>
     <p style="max-width:680px;margin:0 0 18px;color:var(--ink-2)">Set up the agent for this firm: which work you take on, who handles it, what counts as urgent, and the wording of every email clients get. No code. Changes apply to the next enquiry. In this demo they're saved in this browser only.</p>
     <div id="setWarnings"></div>
@@ -271,6 +334,7 @@
   </section>
 </div>
 
+<div class="modal-bg" id="connModal" hidden></div>
 <script src="/firm-shared.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -358,14 +422,14 @@ function renderDiary() {
         const pills = here
           .sort((a, b) => (a.kind === "booking" ? -1 : 1) - (b.kind === "booking" ? -1 : 1))
           .map((e) => e.kind === "booking"
-            ? `<span class="pill" style="--c:${areaColour(e.area)}"><b>${esc(e.client)}</b> · ${esc(AREA_LABELS[e.area])}</span>`
-            : `<span class="pill busy" style="--c:${areaColour(e.area)}">${esc(AREA_LABELS[e.area])}: ${esc(e.note || "Busy")}</span>`).join("");
+            ? `<span class="pill" style="--c:${areaColour(e.area)}"><b>${esc(e.client)}</b> · ${esc(AREA_LABELS[e.area])}${e.synced ? connectorMark(e.synced, 14) : ""}</span>`
+            : `<span class="pill busy" style="--c:${areaColour(e.area)}">${esc(AREA_LABELS[e.area])}: ${esc(e.note || "Busy")}${e.source ? connectorMark(e.source, 14) : ""}</span>`).join("");
         return `<div class="slot"><span class="t">${time}</span><div>${pills || `<span class="label" style="color:var(--faint)">All free</span>`}</div></div>`;
       }
       const e = here.find((x) => x.area === deptFilter);
       if (!e) return `<button class="slot free" data-block="${id}"><span class="t">${time}</span><span class="label">Free</span></button>`;
-      if (e.kind === "busy") return `<button class="slot busy" data-block="${id}"><span class="t">${time}</span><span>${esc(e.note || "Busy")}</span></button>`;
-      return `<button class="slot booking" style="--c:${areaColour(e.area)}" data-matter="${esc(e.matter_id)}"><span class="t">${time}</span><span><span class="who">${esc(e.client)}</span><br><span class="what">${esc(e.note || "")}</span></span></button>`;
+      if (e.kind === "busy") return `<button class="slot busy" data-block="${id}"><span class="t">${time}</span><span>${esc(e.note || "Busy")}${e.source ? `<br><span class="src">${connectorMark(e.source, 13)} from ${esc(CONNECTOR_NAMES[e.source] || e.source)}</span>` : ""}</span></button>`;
+      return `<button class="slot booking" style="--c:${areaColour(e.area)}" data-matter="${esc(e.matter_id)}"><span class="t">${time}</span><span><span class="who">${esc(e.client)}</span><br><span class="what">${esc(e.note || "")}</span>${e.synced ? `<br><span class="src">${connectorMark(e.synced, 13)} in ${esc(CONNECTOR_NAMES[e.synced] || e.synced)}</span>` : ""}</span></button>`;
     }).join("");
     return `<div class="day"><h4>${esc(day.label)}</h4>${slots}</div>`;
   }).join("");
@@ -399,10 +463,11 @@ function renderMatters() {
           <div class="title">${esc(s.headline)}</div>
           <div class="sub2">${esc(m.contact?.name)}${a.booking ? ` · consultation ${esc(a.booking.label)}` : ""}${a.escalated ? ` · with ${esc(a.escalated.to)}` : ""}</div>
         </div>
-        <div><span class="out ${esc(a.outcome)}">${esc(OUTCOME_LABELS[a.outcome] || a.outcome)}</span>${net}</div>
+        <div style="text-align:right"><span class="out ${esc(a.outcome)}">${esc(OUTCOME_LABELS[a.outcome] || a.outcome)}</span>${net}${(a.sync || []).filter((x) => x.status === "simulated" || x.status === "synced").length ? `<div class="src" style="justify-content:flex-end;margin-top:8px">${a.sync.filter((x) => x.status === "simulated" || x.status === "synced").map((x) => connectorMark(x.connector, 16)).join("")}</div>` : ""}</div>
       </summary>
       <div class="body">
         <div class="field"><b>What the agent did</b>${renderSteps(a.trail || [])}</div>
+        ${a.sync?.length ? `<div class="field"><b>Copied to your systems</b>${renderSync(a.sync)}</div>` : ""}
         ${s.risk_flags?.length ? `<div class="field"><b>Risk flags</b>${s.risk_flags.map((f) => `<div style="color:var(--red)">${esc(f)}</div>`).join("")}</div>` : ""}
         <div class="field"><b>Original enquiry</b><div class="quote">${esc(m.enquiry)}</div></div>
       </div>
@@ -473,7 +538,7 @@ async function runSimulation(items) {
         : agent.escalated ? `Handed to ${agent.escalated.to}: ${agent.escalated.reason}`
         : agent.outcome === "referred" ? "Outside our practice areas: referral sent"
         : "Awaiting a call back";
-      $(`simr-${i}`).innerHTML = `${esc(AREA_LABELS[summary.practice_area])} · ${esc(summary.urgency)} · ${esc(detail)}${agent.alerted ? ` · alerted ${esc(agent.alerted.to)}` : ""} · <a href="#" data-open="${id}">open</a>`;
+      $(`simr-${i}`).innerHTML = `${esc(AREA_LABELS[summary.practice_area])} · ${esc(summary.urgency)} · ${esc(detail)}${agent.alerted ? ` · alerted ${esc(agent.alerted.to)}` : ""}${syncLine(agent.sync)} · <a href="#" data-open="${id}">open</a>`;
       $(`simo-${i}`).innerHTML = `<span class="out ${esc(agent.outcome)}">${esc(OUTCOME_LABELS[agent.outcome])}</span>`;
       $(`simr-${i}`).querySelector("[data-open]").addEventListener("click", (e) => { e.preventDefault(); openMatter(id); });
     } catch (err) {
@@ -501,6 +566,12 @@ $("resetFirm").addEventListener("click", () => {
   FirmStore.reset();
   store = FirmStore.ensureSeed(FirmStore.empty(), windowInfo);
   FirmStore.save(store);
+  if (conn.diary) firmApi({ action: "integrations", connect: conn.diary }).then((d) => {
+    store = FirmStore.load();
+    store.entries.push(...(d.busy || []).filter((b) => !store.entries.some((e) => e.area === b.area && e.slot_id === b.slot_id)));
+    FirmStore.save(store);
+    renderAll();
+  }).catch(() => {});
   resetArmed = false;
   $("resetFirm").textContent = "Reset the firm";
   $("simLog").innerHTML = "";
@@ -717,6 +788,130 @@ $("resetSettings").addEventListener("click", async () => {
 });
 document.querySelector('[data-view="settings"]').addEventListener("click", openSettings);
 
+// ---------- connections ----------
+// Diaries (Outlook, Google Calendar) and case systems (Clio, LEAP). One of each can be
+// connected. Sign-in is simulated in the demo; see lib/integrations.js for the real requests.
+const CONNECTOR_NAMES = { outlook: "Outlook", google: "Google Calendar", clio: "Clio", leap: "LEAP" };
+let connectors = [];
+let conn = FirmIntegrations.load();
+
+function syncLine(sync) {
+  const ok = (sync || []).filter((x) => x.status === "simulated" || x.status === "synced");
+  return ok.length ? ` · ${ok.map((x) => `${connectorMark(x.connector, 14)} ${esc(x.kind === "diary" ? "in " + x.name : "filed in " + x.name)}`).join(" ")}` : "";
+}
+
+function renderConnections() {
+  const n = [conn.diary, conn.case].filter(Boolean).length;
+  $("nConn").textContent = n;
+  const on = [conn.diary, conn.case].filter(Boolean);
+  $("legendConn").innerHTML = on.length ? `${on.map((id) => connectorMark(id, 13)).join(" ")} Synced with ${on.map((id) => CONNECTOR_NAMES[id]).join(" and ")}` : "";
+  if (!connectors.length) return;
+  const card = (c) => {
+    const active = conn[c.kind] === c.id;
+    const other = conn[c.kind] && !active ? CONNECTOR_NAMES[conn[c.kind]] : null;
+    const since = conn.connected_at?.[c.id];
+    return `<div class="conn ${active ? "on" : ""}">
+      <div class="top">${connectorMark(c.id, 34)}<div><div class="nm">${esc(c.name)}</div><div class="vd">${esc(c.vendor)}</div></div>
+        <span class="st">${active ? (c.live ? "Connected" : "Connected · demo") : "Not connected"}</span></div>
+      <p>${esc(c.blurb)}</p>
+      ${c.note ? `<p class="small">${esc(c.note)}</p>` : ""}
+      <div class="acts">
+        ${active
+          ? `<button class="btn secondary" data-disconnect="${c.id}">Disconnect</button><span class="small">Since ${esc(new Date(since || Date.now()).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</span>`
+          : `<button class="btn" data-connect="${c.id}">Connect ${esc(c.name)}</button>${other ? `<span class="small">Replaces ${esc(other)}</span>` : ""}`}
+      </div>
+    </div>`;
+  };
+  $("connDiary").innerHTML = connectors.filter((c) => c.kind === "diary").map(card).join("");
+  $("connCase").innerHTML = connectors.filter((c) => c.kind === "case").map(card).join("");
+  document.querySelectorAll("[data-connect]").forEach((b) => b.addEventListener("click", () => openConnect(b.dataset.connect)));
+  document.querySelectorAll("[data-disconnect]").forEach((b) => b.addEventListener("click", () => disconnect(b.dataset.disconnect)));
+}
+
+function openConnect(id) {
+  const c = connectors.find((x) => x.id === id);
+  const firmName = firm?.name || "your firm";
+  $("connModal").innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="connTitle">
+    ${connectorMark(id, 40)}
+    <h3 id="connTitle">Connect ${esc(c.name)} to ${esc(firmName)}'s intake agent</h3>
+    <p class="hint" style="margin:0">The agent will be allowed to:</p>
+    <ul>${c.scopes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <p class="hint" style="margin:0">It can't read emails, delete anything or see matters it didn't create. You can disconnect at any time.</p>
+    ${c.live ? "" : `<div class="demo-note">Demo: this sign-in is simulated. No ${esc(c.vendor)} account is used.</div>`}
+    <div class="acts"><button class="btn" id="connGo">Allow and connect</button><button class="btn secondary" id="connCancel">Cancel</button></div>
+  </div>`;
+  $("connModal").hidden = false;
+  $("connCancel").addEventListener("click", () => ($("connModal").hidden = true));
+  $("connModal").addEventListener("click", (e) => { if (e.target === $("connModal")) $("connModal").hidden = true; }, { once: true });
+  $("connGo").addEventListener("click", async () => {
+    $("connGo").disabled = true;
+    $("connGo").innerHTML = `<span class="spinner" style="border-color:rgba(255,255,255,.3);border-top-color:#fff"></span> Connecting…`;
+    try {
+      const data = await firmApi({ action: "integrations", connect: id });
+      await new Promise((r) => setTimeout(r, 700));
+      const prev = conn[c.kind];
+      conn = { ...conn, [c.kind]: id, connected_at: { ...(conn.connected_at || {}), [id]: new Date().toISOString() } };
+      FirmIntegrations.save(conn);
+      store = FirmStore.load();
+      if (c.kind === "diary") {
+        // Swap the old diary's busy times for the new one's.
+        store.entries = store.entries.filter((e) => !(e.kind === "busy" && e.source && e.source === prev));
+        for (const b of data.busy || []) {
+          if (!store.entries.some((e) => e.area === b.area && e.slot_id === b.slot_id)) store.entries.push(b);
+        }
+        FirmStore.save(store);
+      }
+      $("connModal").hidden = true;
+      renderAll(); renderConnections();
+      const added = (data.busy || []).length;
+      flash(c.kind === "diary"
+        ? `${c.name} connected. ${added} busy times read from your fee earners' calendars, and new bookings will appear there.`
+        : `${c.name} connected. New enquiries will be filed there with the fee-earner note.`);
+    } catch (err) {
+      $("connGo").disabled = false;
+      $("connGo").textContent = "Allow and connect";
+      $("connModal").querySelector(".modal").insertAdjacentHTML("beforeend", `<div class="error">${esc(err.message)}</div>`);
+    }
+  });
+}
+
+function disconnect(id) {
+  const c = connectors.find((x) => x.id === id);
+  conn = { ...conn, [c.kind]: null };
+  FirmIntegrations.save(conn);
+  if (c.kind === "diary") {
+    store = FirmStore.load();
+    store.entries = store.entries.filter((e) => !(e.kind === "busy" && e.source === id));
+    FirmStore.save(store);
+  }
+  renderAll(); renderConnections();
+  flash(`${c.name} disconnected. Nothing new will be sent to it.`);
+}
+
+function flash(text) {
+  let el = $("flash");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "flash";
+    el.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 16px;border-radius:6px;font-size:14px;max-width:92vw;z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.2)";
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(flash.t);
+  flash.t = setTimeout(() => (el.hidden = true), 4200);
+}
+
+async function loadConnectors() {
+  try {
+    const data = await firmApi({ action: "integrations" });
+    connectors = data.connectors;
+  } catch (err) {
+    $("connDiary").innerHTML = `<div class="error">Couldn't load connections: ${esc(err.message)}</div>`;
+  }
+  renderConnections();
+}
+
 // ---------- start ----------
 function loadFirm() {
   return firmApi({ action: "firm" }).then((data) => {
@@ -733,6 +928,7 @@ loadFirm().then((data) => {
   store = FirmStore.ensureSeed(FirmStore.load(), windowInfo);
   FirmStore.save(store);
   renderAll(); renderRecords();
+  loadConnectors();
 }).catch((err) => {
   $("week").innerHTML = `<div class="error">Couldn't load the firm: ${esc(err.message)}</div>`;
 });
