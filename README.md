@@ -45,6 +45,14 @@ The prompt tells the agent the rules, but a prompt can be ignored. Each tool enf
 
 Every action goes into an audit trail, shown in the staff view.
 
+## Welsh-language enquiries
+
+Enquirers can pick **Cymraeg** on the form, or just write in Welsh: the form notices and switches to Welsh by itself. From then on the client side is in Welsh: the follow-up questions, the 999 safety message, the thank-you message and every email. Emails go out in Welsh first with the English underneath, as is usual in Wales, and the "not legal advice" footer and duty solicitor line are added in both languages by code.
+
+Staff always work in English. The fee-earner note, alerts and escalations are in English, and the note shows the client's own Welsh words (quoted exactly by code, not by the AI) beside an English translation, with a reminder to offer a Welsh-speaking fee earner if the firm has one. Guardrails are the same in both languages.
+
+Detection is a word check in `lib/language.js` (it ignores Welsh place and people names in English enquiries). The Welsh wording was written without a native speaker: **have a fluent Welsh speaker check `lib/language.js` and the form text in `index.html` before real clients see it.** Firms can edit the English email wording in Settings; the Welsh wording is fixed for now.
+
 ## The back office: a simulated firm
 
 [`/firm.html`](firm.html) is the firm's side of the system:

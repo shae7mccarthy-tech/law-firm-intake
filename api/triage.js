@@ -3,7 +3,7 @@
 // checked by lib/settings.js, defaults used if missing).
 // { action: "firm" }                                                    -> { firm, window, demo }
 // { action: "settings", settings }                                      -> { settings, warnings, previews, defaults, ... }
-// { action: "assess", enquiry }                                         -> { assessment, demo }
+// { action: "assess", enquiry, language }                               -> { assessment, demo }
 // { action: "submit", enquiry, answers, contact, assessment, diary }    -> { summary, agent, demo }
 // { action: "simulate", enquiry, contact, diary }                       -> { assessment, summary, agent, demo }
 // { action: "integrations", connect? }                                   -> { connectors, busy? }
@@ -13,6 +13,8 @@
 // "submit" writes the fee-earner note AND runs the agent in one server-side request, so an
 // enquiry can't be lost if the visitor closes the tab halfway, and the note is never taken
 // from the browser. "diary" is the visitor's own simulated diary (see lib/calendar.js).
+// "language" (optional, "en" or "cy") is the language the visitor picked on the form. A visitor
+// who writes in Welsh is treated as Welsh-speaking even without it (lib/language.js).
 // Works as a Vercel serverless function and with the local server.js.
 
 import { assessEnquiry, summariseEnquiry, isDemoMode } from "../lib/triage.js";
@@ -112,16 +114,17 @@ export default async function handler(req, res) {
     phone: String(body.contact?.phone || "").slice(0, 40),
   };
   const diary = Array.isArray(body.diary) ? body.diary : [];
+  const language = body.language === "cy" ? "cy" : undefined;
 
   try {
     if (body.action === "assess") {
-      const assessment = await assessEnquiry(enquiry, { settings });
+      const assessment = await assessEnquiry(enquiry, { settings, language });
       return send(res, 200, { assessment, demo: isDemoMode() });
     }
 
     if (body.action === "submit" || body.action === "simulate") {
-      const assessment = body.action === "simulate" ? await assessEnquiry(enquiry, { settings }) : body.assessment;
-      const summary = await summariseEnquiry({ enquiry, answers, contact, assessment }, { settings });
+      const assessment = body.action === "simulate" ? await assessEnquiry(enquiry, { settings, language }) : body.assessment;
+      const summary = await summariseEnquiry({ enquiry, answers, contact, assessment }, { settings, language });
       const input = { enquiry, answers, contact, summary, diary, settings: body.settings, deadline: started + TIME_BUDGET_MS };
       let agent;
       try {
