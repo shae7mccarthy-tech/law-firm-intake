@@ -24,9 +24,9 @@ const run = (agent, integrations = { diary: "outlook", case: "clio" }) =>
   syncToFirmSystems({ integrations, settings, contact, enquiry: "We have agreed to separate.", summary, agent });
 
 test("only known connectors of the right kind are accepted from the browser", () => {
-  assert.deepEqual(cleanIntegrations({ diary: "clio", case: "outlook" }), { diary: null, case: null });
-  assert.deepEqual(cleanIntegrations({ diary: "google", case: "leap", live: true, token: "x" }), { diary: "google", case: "leap" });
-  assert.deepEqual(cleanIntegrations(undefined), { diary: null, case: null });
+  assert.deepEqual(cleanIntegrations({ diary: "clio", case: "outlook", crm: "leap" }), { diary: null, case: null, crm: null });
+  assert.deepEqual(cleanIntegrations({ diary: "google", case: "leap", crm: "hubspot", live: true, token: "x" }), { diary: "google", case: "leap", crm: "hubspot" });
+  assert.deepEqual(cleanIntegrations(undefined), { diary: null, case: null, crm: null });
 });
 
 test("nothing connected means nothing synced", async () => {

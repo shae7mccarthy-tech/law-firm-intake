@@ -11,7 +11,7 @@
 // missed-call text) and "received_at" (when the enquiry arrived; the demo uses this to show
 // out-of-hours handling during the day). See lib/hours.js.
 // { action: "integrations", connect? }                                   -> { connectors, busy? }
-// "submit" and "simulate" also take "integrations": { diary, case }, the firm's connected
+// "submit" and "simulate" also take "integrations": { diary, case, crm }, the firm's connected
 // systems (lib/integrations.js). The agent's result is then copied there: agent.sync.
 //
 // "submit" writes the fee-earner note AND runs the agent in one server-side request, so an
@@ -104,7 +104,7 @@ export default async function handler(req, res) {
     });
   }
 
-  // Diary and case system connections: what's available, and the busy times read from a
+  // Diary, case system and CRM connections: what's available, and the busy times read from a
   // diary when it's first connected. Uses no AI, so not rate limited.
   if (body.action === "integrations") {
     const id = CONNECTORS[body.connect] ? body.connect : null;
@@ -155,7 +155,7 @@ export default async function handler(req, res) {
       }
       // Copy the result to the firm's diary and case system. Never fails the enquiry.
       try {
-        agent.sync = await syncToFirmSystems({ integrations: body.integrations, settings, contact, enquiry, summary, agent });
+        agent.sync = await syncToFirmSystems({ integrations: body.integrations, settings, contact, enquiry, summary, agent, source: { channel, after_hours: office.after_hours } });
       } catch (err) {
         console.error("Sync failed:", err);
         agent.sync = [];

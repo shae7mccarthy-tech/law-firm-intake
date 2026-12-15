@@ -46,13 +46,13 @@ const FirmSettings = {
 };
 
 // ---------- connected systems ----------
-// Which diary (Outlook / Google Calendar) and case system (Clio / LEAP) the firm has
-// connected, saved in this browser. The server only ever reads the two ids from it, and
+// Which diary (Outlook / Google Calendar), case system (Clio / LEAP) and CRM (Clio Grow /
+// HubSpot) the firm has connected, saved in this browser. The server only ever reads the two ids from it, and
 // choices made here can never switch on live sending (see lib/integrations.js).
 const FirmIntegrations = {
   load() {
-    try { return JSON.parse(localStorage.getItem(INTEGRATIONS_KEY)) || { diary: null, case: null, connected_at: {} }; }
-    catch { return { diary: null, case: null, connected_at: {} }; }
+    try { return JSON.parse(localStorage.getItem(INTEGRATIONS_KEY)) || { diary: null, case: null, crm: null, connected_at: {} }; }
+    catch { return { diary: null, case: null, crm: null, connected_at: {} }; }
   },
   save(s) {
     try { localStorage.setItem(INTEGRATIONS_KEY, JSON.stringify(s)); } catch {}
@@ -65,6 +65,7 @@ const FirmIntegrations = {
 const CONNECTOR_STYLE = {
   outlook: { mark: "O", colour: "#1f5fae" }, google: { mark: "G", colour: "#2f7d4f" },
   clio: { mark: "C", colour: "#1b6f8a" }, leap: { mark: "L", colour: "#6b3fa0" },
+  clio_grow: { mark: "Gr", colour: "#2b8a6e" }, hubspot: { mark: "H", colour: "#c4532b" },
 };
 const connectorMark = (id, size = 18) => {
   const c = CONNECTOR_STYLE[id] || { mark: "?", colour: "#777" };
@@ -218,7 +219,7 @@ function outcomeHeadline(a) {
 async function firmApi(payload) {
   const settings = payload.settings === undefined ? FirmSettings.load() : payload.settings;
   const conn = FirmIntegrations.load();
-  const integrations = { diary: conn.diary, case: conn.case };
+  const integrations = { diary: conn.diary, case: conn.case, crm: conn.crm || null };
   const res = await fetch("/api/triage", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ integrations, ...payload, ...(settings ? { settings } : {}) }),
   });

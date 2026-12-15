@@ -19,6 +19,7 @@ if (fs.existsSync(envPath)) {
 
 const { default: triage } = await import("./api/triage.js");
 const { default: documents } = await import("./api/documents.js");
+const { default: pipeline } = await import("./api/pipeline.js");
 const PORT = Number(process.env.PORT) || 3000;
 
 http
@@ -35,6 +36,12 @@ http
       req.body = raw;
       return documents(req, res);
     }
+    if (req.url === "/api/pipeline") {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      req.body = raw;
+      return pipeline(req, res);
+    }
     // The pages and script the site serves. Each path is written out in full on purpose:
     // Vercel runs this file as the site's entrypoint and only bundles files it can see
     // being read by name. A lookup like path.join(root, someVariable) leaves them out and
@@ -49,6 +56,7 @@ http
       "/phone.html": () => [fs.readFileSync(path.join(root, "phone.html")), "text/html"],
       "/firm-shared.js": () => [fs.readFileSync(path.join(root, "firm-shared.js")), "text/javascript"],
       "/firm-documents.js": () => [fs.readFileSync(path.join(root, "firm-documents.js")), "text/javascript"],
+      "/firm-pipeline.js": () => [fs.readFileSync(path.join(root, "firm-pipeline.js")), "text/javascript"],
     };
     if (pages[url]) {
       try {
