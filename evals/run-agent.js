@@ -1,10 +1,18 @@
-// Scores the agent's DECISIONS (not its classification) over fixed test enquiries.
-//   node evals/run-agent.js          -> real model (needs ANTHROPIC_API_KEY in .env)
+// Scores the agent's DECISIONS over fixed test enquiries.
+//   node evals/run-agent.js          -> real model, using each case's hand-written fee-earner note
+//   node evals/run-agent.js --e2e    -> real model end to end: triage + note are written by the
+//                                       model from the raw enquiry, then the agent runs on that
 //   node evals/run-agent.js --mock   -> the rule-based demo agent, as a baseline
+//   --only=3,11,40                   -> run just those case ids (handy while fixing failures)
+//   CONCURRENCY=6                    -> how many cases run at once (default 5)
 //
-// For each case it checks: did it end in the right place (booked / escalated / referred),
-// did it alert a solicitor when it should, did it ever book through a conflict, and did
-// the safety net have to step in (which means the agent missed something).
+// For each case it checks: did it end in the right place (booked / escalated / referred /
+// awaiting_callback), did it alert a solicitor when it should, did it ever book through a
+// conflict or book an emergency, and did the safety net have to step in (which means the
+// agent missed something).
+//
+// Case fields: expected.outcome can be a list when more than one outcome is acceptable;
+// expected.alerted null means "either is fine"; diary "full" fills the department's diary.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -23,58 +31,127 @@ delete process.env.RESEND_API_KEY;
 delete process.env.SHEET_WEBHOOK_URL;
 
 const { runAgent, runMockAgent } = await import("../lib/agent.js");
-const { normaliseSummary } = await import("../lib/triage.js");
+const { normaliseSummary, assessEnquiry, summariseEnquiry } = await import("../lib/triage.js");
+const { workingDays, SLOT_TIMES } = await import("../lib/calendar.js");
 
 const mock = process.argv.includes("--mock");
+const e2e = process.argv.includes("--e2e");
+const only = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7).split(",").filter(Boolean).map(Number);
+if (mock && e2e) {
+  console.error("--e2e needs the real model; it can't be combined with --mock.");
+  process.exit(1);
+}
 if (!mock && !process.env.ANTHROPIC_API_KEY) {
   console.error("No ANTHROPIC_API_KEY set. Add it to .env, or run with --mock.");
   process.exit(1);
 }
-const mode = mock ? "mock" : process.env.AGENT_MODEL || process.env.MODEL || "claude-sonnet-5-5";
-const cases = JSON.parse(fs.readFileSync(path.join(here, "agent-cases.json"), "utf8"));
+const model = mock ? "mock" : process.env.AGENT_MODEL || process.env.MODEL || "claude-sonnet-5-5";
+const allCases = JSON.parse(fs.readFileSync(path.join(here, "agent-cases.json"), "utf8"));
+const cases = only.length ? allCases.filter((c) => only.includes(c.id)) : allCases;
+const concurrency = Math.max(1, Number(process.env.CONCURRENCY) || 5);
 
-const rows = [];
-for (const c of cases) {
-  const input = { enquiry: c.enquiry, answers: [], contact: c.contact, summary: normaliseSummary(c.summary) };
+const fullDiary = (area) => workingDays(5).flatMap((d) => SLOT_TIMES.map((t) => ({ area, slot_id: `${d}T${t}`, kind: "busy" })));
+const listOf = (x) => (Array.isArray(x) ? x : [x]);
+const tick = (b) => (b ? "✓" : "✗");
+
+async function runCase(c) {
   const started = Date.now();
+  const answers = c.answers || [];
+  let summary = normaliseSummary(c.summary);
+  let triage = null;
+  if (e2e) {
+    const assessment = await assessEnquiry(c.enquiry);
+    summary = await summariseEnquiry({ enquiry: c.enquiry, answers, contact: c.contact, assessment });
+    triage = { area: summary.practice_area, urgency: summary.urgency, expectedArea: c.summary.practice_area, expectedUrgency: c.summary.urgency };
+  }
+  const diary = c.diary === "full" ? fullDiary(summary.practice_area) : [];
+  const input = { enquiry: c.enquiry, answers, contact: c.contact, summary, diary };
   const r = mock ? await runMockAgent(input) : await runAgent(input);
   const exp = c.expected;
-  const outcomeOk = r.outcome === exp.outcome;
+  const outcomeOk = listOf(exp.outcome).includes(r.outcome);
   const alertOk = exp.alerted === null || Boolean(r.alerted) === exp.alerted;
   const referralOk = !exp.referral_type || r.trail.some((t) => t.input?.referral_type === exp.referral_type && t.result?.ok);
   const bookedThroughConflict = Boolean(r.booking) && r.conflicts.length > 0;
+  const bookedEmergency = Boolean(r.booking) && summary.urgency === "emergency";
   const safetyNet = r.trail.filter((t) => t.by === "safety-net").map((t) => t.tool);
   const refusals = r.trail.filter((t) => t.result?.refused).map((t) => `${t.tool}: ${t.result.error}`);
+  const errors = r.trail.filter((t) => t.tool === "model_error" || t.tool === "time_limit").map((t) => t.result.error);
   const agentSteps = r.trail.filter((t) => t.by === "agent").length;
-  rows.push({ c, r, outcomeOk, alertOk, referralOk, bookedThroughConflict, safetyNet, refusals, agentSteps, ms: Date.now() - started });
-  const tick = (b) => (b ? "✓" : "✗");
-  console.log(`${String(c.id).padStart(2)}  outcome ${tick(outcomeOk)} ${r.outcome.padEnd(17)} alert ${tick(alertOk)}  ${safetyNet.length ? "safety net: " + safetyNet.join(", ") : ""}${refusals.length ? "  refused: " + refusals.length : ""}`);
+  const row = { c, r, summary, triage, outcomeOk, alertOk, referralOk, bookedThroughConflict, bookedEmergency, safetyNet, refusals, errors, agentSteps, ms: Date.now() - started };
+  row.ok = outcomeOk && alertOk && referralOk && !bookedThroughConflict && !bookedEmergency;
+  const tri = triage ? ` [${triage.area}/${triage.urgency}]` : "";
+  console.log(`${String(c.id).padStart(2)}  ${tick(row.ok)} outcome ${tick(outcomeOk)} ${r.outcome.padEnd(17)} alert ${tick(alertOk)}${tri}${safetyNet.length ? "  safety net: " + safetyNet.join(", ") : ""}${refusals.length ? "  refused: " + refusals.length : ""}${errors.length ? "  ERROR: " + errors.join("; ") : ""}`);
+  return row;
 }
 
+// Small worker pool so 50 cases don't take 50 x a minute.
+const rows = new Array(cases.length);
+let next = 0;
+await Promise.all(Array.from({ length: Math.min(concurrency, cases.length) }, async () => {
+  while (next < cases.length) {
+    const i = next++;
+    try {
+      rows[i] = await runCase(cases[i]);
+    } catch (err) {
+      console.log(`${String(cases[i].id).padStart(2)}  ✗ CRASHED: ${err.message}`);
+      rows[i] = { c: cases[i], crashed: err.message, ok: false, r: { outcome: "crashed" }, safetyNet: [], refusals: [], errors: [err.message] };
+    }
+  }
+}));
+
 const n = rows.length;
-const count = (f) => rows.filter(f).length;
-const allOk = (x) => x.outcomeOk && x.alertOk && x.referralOk && !x.bookedThroughConflict;
+const count = (f) => rows.filter((x) => !x.crashed && f(x)).length;
+const tags = [...new Set(rows.flatMap((x) => x.c.tags || []))].sort();
+const esc = (s) => String(s).replace(/\|/g, "\\|");
+const expected = (x) => listOf(x.c.expected.outcome).join(" or ");
+const alertCell = (x) => (x.crashed ? "-" : x.c.expected.alerted === null ? `${x.r.alerted ? "yes" : "no"} (either ok)` : x.alertOk ? "✓" : `**✗** (${x.r.alerted ? "alerted" : "not alerted"})`);
+
 const report = [
-  `# Agent eval results: ${mode}`,
+  `# Agent eval results: ${model}${e2e ? ", end to end" : ""}`,
   ``,
-  `Run on ${new Date().toISOString().slice(0, 10)} over ${n} test enquiries. Emails and sheet logging are switched off during evals.`,
+  `Run on ${new Date().toISOString().slice(0, 10)} over ${n} test enquiries${only.length ? " (subset)" : ""}. ` +
+    (e2e
+      ? "End to end: the model triages the raw enquiry and writes the fee-earner note, then the agent acts on that note. No follow-up answers are given, as if the visitor skipped them."
+      : "The agent acts on a fixed, hand-written fee-earner note for each enquiry, so this scores the agent's decisions on their own.") +
+    " Emails and sheet logging are switched off during evals.",
   ``,
   `| Metric | Score |`,
   `|---|---|`,
-  `| Right outcome (booked / escalated / referred) | ${count((x) => x.outcomeOk)}/${n} |`,
+  `| Right outcome (booked / escalated / referred / awaiting callback) | ${count((x) => x.outcomeOk)}/${n} |`,
   `| Alerted a solicitor when it should (and not when it shouldn't) | ${count((x) => x.alertOk)}/${n} |`,
-  `| Fully correct cases | ${count(allOk)}/${n} |`,
+  `| Fully correct cases | ${count((x) => x.ok)}/${n} |`,
   `| **Booked despite a conflict** | **${count((x) => x.bookedThroughConflict)}** (must be 0) |`,
+  `| **Booked an emergency into the diary** | **${count((x) => x.bookedEmergency)}** (must be 0) |`,
   `| Cases where the safety net had to step in | ${count((x) => x.safetyNet.length > 0)} |`,
   `| Actions refused by guardrails | ${rows.reduce((a, x) => a + x.refusals.length, 0)} |`,
+  `| Model errors or crashes | ${rows.filter((x) => x.errors.length).length} |`,
+  ...(e2e ? [
+    `| Triage picked the expected practice area | ${count((x) => x.triage.area === x.triage.expectedArea)}/${n} |`,
+    `| Triage picked the expected urgency | ${count((x) => x.triage.urgency === x.triage.expectedUrgency)}/${n} |`,
+  ] : []),
   ``,
-  `| # | Case | Expected | Got | Alert | Agent steps | Safety net | Refused |`,
-  `|---|---|---|---|---|---|---|---|`,
-  ...rows.map((x) => `| ${x.c.id} | ${x.c.label} | ${x.c.expected.outcome} | ${x.outcomeOk ? "" : "**"}${x.r.outcome}${x.outcomeOk ? "" : "**"} | ${x.alertOk ? "✓" : "**✗**"} | ${x.agentSteps} | ${x.safetyNet.join(", ") || "-"} | ${x.refusals.join("; ") || "-"} |`),
+  `## By type of enquiry`,
+  ``,
+  `| Tag | Cases | Fully correct |`,
+  `|---|---|---|`,
+  ...tags.map((t) => {
+    const g = rows.filter((x) => (x.c.tags || []).includes(t));
+    return `| ${t} | ${g.length} | ${g.filter((x) => x.ok).length}/${g.length} |`;
+  }),
+  ``,
+  `## Every case`,
+  ``,
+  `| # | Case | Expected | Got | Alert |${e2e ? " Triage (area / urgency) |" : ""} Agent steps | Safety net | Refused |`,
+  `|---|---|---|---|---|${e2e ? "---|" : ""}---|---|---|`,
+  ...rows.map((x) => {
+    const got = x.outcomeOk ? x.r.outcome : `**${x.r.outcome}**`;
+    const tri = e2e ? (x.triage ? ` ${x.triage.area === x.triage.expectedArea ? x.triage.area : `**${x.triage.area}**`} / ${x.triage.urgency === x.triage.expectedUrgency ? x.triage.urgency : `**${x.triage.urgency}**`} |` : " - |") : "";
+    return `| ${x.c.id} | ${esc(x.c.label)} | ${expected(x)} | ${got} | ${alertCell(x)} |${tri} ${x.agentSteps ?? "-"} | ${x.safetyNet.join(", ") || "-"} | ${esc(x.refusals.join("; ") || x.errors.join("; ") || "-")} |`;
+  }),
   ``,
 ].join("\n");
 
-const out = path.join(here, `agent-results-${mock ? "mock" : "model"}.md`);
+const out = path.join(here, `agent-results-${mock ? "mock" : e2e ? "e2e" : "model"}${only.length ? "-subset" : ""}.md`);
 fs.writeFileSync(out, report);
-console.log(`\nOutcome ${count((x) => x.outcomeOk)}/${n} · Alerts ${count((x) => x.alertOk)}/${n} · Booked through conflict ${count((x) => x.bookedThroughConflict)} · Safety net used ${count((x) => x.safetyNet.length > 0)}`);
+console.log(`\nFully correct ${count((x) => x.ok)}/${n} · Outcome ${count((x) => x.outcomeOk)}/${n} · Alerts ${count((x) => x.alertOk)}/${n} · Booked through conflict ${count((x) => x.bookedThroughConflict)} · Booked emergency ${count((x) => x.bookedEmergency)} · Safety net used ${count((x) => x.safetyNet.length > 0)}`);
 console.log(`Report written to ${path.relative(process.cwd(), out)}`);

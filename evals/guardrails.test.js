@@ -204,3 +204,30 @@ test("names only match on whole words", async () => {
   );
   assert.equal(r.conflicts.length, 0);
 });
+
+test("a person on the conflict list is caught under a short form of their name", async () => {
+  // The firm acts against "Daniel Whitfield"; he enquires as "Dan Whitfield".
+  const r = await runAgent(
+    { enquiry: "Advice on seeing my kids at Christmas", contact: { name: "Dan Whitfield", email: "d@example.com" }, summary: summary({ practice_area: "family" }) },
+    { model: scripted([["check_conflicts", { names: [] }], ["get_available_slots"], ["book_consultation", { slot_id: "x" }]]) }
+  );
+  assert.equal(r.conflicts.length, 1);
+  assert.equal(r.booking, null);
+  assert.equal(r.outcome, "escalated");
+});
+
+test("a different person with the same surname is not a conflict", async () => {
+  const r = await runAgent(
+    { enquiry: "Advice on a divorce", contact: { name: "Sarah Whitfield", email: "s@example.com" }, summary: summary({ practice_area: "family" }) },
+    { model: scripted([["check_conflicts", { names: [] }]]) }
+  );
+  assert.equal(r.conflicts.length, 0);
+});
+
+test("a business name with different spacing still matches", async () => {
+  const r = await runAgent(
+    { enquiry: "My letting agent won't return my deposit", contact, summary: summary({ practice_area: "dispute_resolution", other_parties: ["Coast Line Lettings"] }) },
+    { model: scripted([["check_conflicts", { names: ["Coast Line Lettings"] }]]) }
+  );
+  assert.equal(r.conflicts.length, 1);
+});

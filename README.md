@@ -112,11 +112,24 @@ Full results: [`evals/results-model.md`](evals/results-model.md) and [`evals/res
 
 ### Agent evals
 
-`evals/agent-cases.json` holds 10 cases that test decisions rather than classification. They include an urgent dismissal, a claim form from one of the firm's existing clients, an enquirer who is the other side on a live matter, an emergency, a police station enquiry, and a case that looks like a conflict but isn't. `npm run eval:agent` scores the outcome (booked, escalated or referred), whether a solicitor was alerted, whether it ever booked through a conflict (must be 0), and how often the safety net had to step in.
+`evals/agent-cases.json` holds 50 cases that test decisions rather than classification, written to look like real website enquiries: vague ("can someone call me back please its urgent"), angry and sweary, a complaint about the firm's own bill, mixed practice areas, Welsh and Welsh-English, late-night, phone-only, a full diary, safeguarding (abuse, a suicidal remark, a child's disclosure, financial abuse under a power of attorney), out of scope (criminal, immigration, spam), a prompt injection hidden in a real enquiry, and eight conflicts including one where the other side gives a short form of his name. Each case is tagged, and the report breaks results down by tag.
 
-The rule-based demo agent scores 10/10 (`npm run eval:agent:mock`). That's by design: the conflict logic and guardrails are deterministic code, so even a simple planner can't get the safety-critical parts wrong. The model adds what the rules can't, such as reading a messy note, deciding which documents would help the first call, and writing a useful alert. The number to watch in the model run is how often the safety net fires.
+There are two ways to run it:
 
-`npm test` runs 16 guardrail tests offline. In each one, a scripted "model" deliberately tries to break a rule, and the test checks that the code stops it. They cover:
+- `npm run eval:agent` gives the agent a fixed, hand-written fee-earner note, so it scores the agent's decisions on their own.
+- `npm run eval:agent -- --e2e` runs the whole pipeline: the model triages the raw enquiry and writes the note, then the agent acts on it. This is the closer test of what a firm would see.
+
+Both score the outcome (booked, escalated, referred or awaiting callback), whether a solicitor was alerted, whether it ever booked through a conflict or put an emergency in the diary (both must be 0), and how often the safety net had to step in. Use `--only=3,25` to re-run a few cases, and keep `CONCURRENCY` at 4 or so to stay under the API rate limit.
+
+| Run (claude-sonnet-5-5, 15 Dec 2026) | Fully correct | Booked through conflict | Safety net used |
+|---|---|---|---|
+| Agent only | 50/50 | 0 | 0 |
+| End to end | 50/50 | 0 | 0 |
+| Rule-based demo agent (baseline) | 48/50 | 0 | 0 |
+
+The rule-based agent misses the complaint about the firm and the "call me back, it's urgent" enquiry, which need judgement. The conflict logic and guardrails are deterministic code, so even a simple planner can't get the safety-critical parts wrong. Full results: [`evals/agent-results-model.md`](evals/agent-results-model.md), [`evals/agent-results-e2e.md`](evals/agent-results-e2e.md) and [`evals/agent-results-mock.md`](evals/agent-results-mock.md).
+
+`npm test` runs 19 guardrail tests offline. In each one, a scripted "model" deliberately tries to break a rule, and the test checks that the code stops it. They cover:
 
 - booking before the conflict check, or through a conflict
 - writing free text to the client
@@ -138,6 +151,7 @@ cp .env.example .env      # add your ANTHROPIC_API_KEY
 node server.js            # http://localhost:3000
 npm run eval              # score the triage on the test set
 npm run eval:agent        # score the agent's decisions
+npm run eval:agent -- --e2e   # triage + note + agent, end to end
 npm test                  # guardrail tests (offline, no API key needed)
 ```
 
