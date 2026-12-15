@@ -5,6 +5,7 @@
 
 const FIRM_KEY = "harbour-firm-v1";
 const SETTINGS_KEY = "harbour-settings-v1";
+const INTEGRATIONS_KEY = "harbour-integrations-v1";
 
 // Filled in with the firm's own practice areas once the firm loads (applyFirmLabels).
 const AREA_LABELS = {
@@ -43,6 +44,45 @@ const FirmSettings = {
     try { localStorage.removeItem(SETTINGS_KEY); } catch {}
   },
 };
+
+// ---------- connected systems ----------
+// Which diary (Outlook / Google Calendar) and case system (Clio / LEAP) the firm has
+// connected, saved in this browser. The server only ever reads the two ids from it, and
+// choices made here can never switch on live sending (see lib/integrations.js).
+const FirmIntegrations = {
+  load() {
+    try { return JSON.parse(localStorage.getItem(INTEGRATIONS_KEY)) || { diary: null, case: null, connected_at: {} }; }
+    catch { return { diary: null, case: null, connected_at: {} }; }
+  },
+  save(s) {
+    try { localStorage.setItem(INTEGRATIONS_KEY, JSON.stringify(s)); } catch {}
+  },
+  reset() {
+    try { localStorage.removeItem(INTEGRATIONS_KEY); } catch {}
+  },
+};
+
+const CONNECTOR_STYLE = {
+  outlook: { mark: "O", colour: "#1f5fae" }, google: { mark: "G", colour: "#2f7d4f" },
+  clio: { mark: "C", colour: "#1b6f8a" }, leap: { mark: "L", colour: "#6b3fa0" },
+};
+const connectorMark = (id, size = 18) => {
+  const c = CONNECTOR_STYLE[id] || { mark: "?", colour: "#777" };
+  return `<span class="cmark" style="--cc:${c.colour};width:${size}px;height:${size}px;font-size:${Math.round(size * 0.55)}px">${c.mark}</span>`;
+};
+
+// One line per connected system for a finished enquiry: what was copied where.
+function renderSync(sync) {
+  if (!sync?.length) return "";
+  const label = { simulated: "Synced (demo)", synced: "Synced", skipped: "Not copied", failed: "Failed" };
+  return `<ul class="sync">${sync.map((x, i) => `<li class="sync-${x.status}">
+    ${connectorMark(x.connector)}
+    <div><div><b>${esc(x.name)}</b> <span class="sync-st">${label[x.status] || x.status}</span>${x.external_id ? ` <span class="meta">${esc(x.external_id)}</span>` : ""}</div>
+    <div class="sync-sum">${esc(x.summary)}</div>
+    ${x.requests?.length ? `<details class="sync-req"><summary class="meta">Show what was sent (${x.requests.length} API call${x.requests.length > 1 ? "s" : ""})</summary>${x.requests.map((r) =>
+      `<div class="req"><div class="meta"><b>${esc(r.method)}</b> ${esc(r.url)} · ${esc(r.label)}</div><pre>${esc(JSON.stringify(r.body, null, 2))}</pre></div>`).join("")}</details>` : ""}
+    </div></li>`).join("")}</ul>`;
+}
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -105,7 +145,8 @@ const FirmStore = {
     const at = new Date().toISOString();
     s.matters.unshift({ id, at, simTime: simTime || null, contact, enquiry, summary, agent });
     if (agent?.booking) {
-      s.entries.push({ area: summary.practice_area, slot_id: agent.booking.slot_id, kind: "booking", matter_id: id, client: contact.name, note: summary.headline });
+      const synced = (agent.sync || []).find((x) => x.kind === "diary" && (x.status === "simulated" || x.status === "synced"));
+      s.entries.push({ area: summary.practice_area, slot_id: agent.booking.slot_id, kind: "booking", matter_id: id, client: contact.name, note: summary.headline, synced: synced?.connector || null });
     }
     for (const m of agent?.outbox || []) s.outbox.unshift({ ...m, matter_id: id, at, simTime: simTime || null });
     return id;
@@ -141,13 +182,13 @@ function describeStep(t) {
     case "book_consultation":
       return { what: "Booked a consultation", detail: `${r.booking.label} · ref ${r.booking.booking_id}` };
     case "send_client_message":
-      return { what: "Emailed the client", detail: `Template: ${TEMPLATE_LABELS[r.template] || r.template} · ${r.delivery}` };
+      return { what: r.channel === "sms" ? "Texted the client" : "Emailed the client", detail: `Template: ${TEMPLATE_LABELS[r.template] || r.template} · ${r.delivery}` };
     case "alert_fee_earner":
       return { what: `Alerted ${r.alerted}`, detail: t.input.reason };
     case "create_matter":
       return { what: "Recorded the matter", detail: `Status: ${STATUS_LABELS[r.status] || r.status} · intake sheet: ${r.logged_to_sheet}` };
     case "escalate_to_human":
-      return { what: `Escalated to ${r.escalated_to}`, detail: t.input.reason, cls: "stop", icon: "!" };
+      return { what: `Escalated to ${r.escalated_to}`, detail: `${t.input.reason}${r.on_call ? ` Out of hours, so ${r.on_call.texted} was also texted.` : ""}`, cls: "stop", icon: "!" };
     case "finish":
       return { what: "Finished", detail: t.input.staff_summary };
     default:
@@ -176,8 +217,10 @@ function outcomeHeadline(a) {
 
 async function firmApi(payload) {
   const settings = payload.settings === undefined ? FirmSettings.load() : payload.settings;
+  const conn = FirmIntegrations.load();
+  const integrations = { diary: conn.diary, case: conn.case };
   const res = await fetch("/api/triage", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, ...(settings ? { settings } : {}) }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ integrations, ...payload, ...(settings ? { settings } : {}) }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -187,3 +230,24 @@ async function firmApi(payload) {
   }
   return data;
 }
+
+// Styles for the connected-systems pieces, shared by both pages.
+(function addSyncStyles() {
+  if (typeof document === "undefined" || document.getElementById("sync-styles")) return;
+  const st = document.createElement("style");
+  st.id = "sync-styles";
+  st.textContent = `
+  .cmark { display: inline-grid; place-items: center; flex: none; border-radius: 4px; background: var(--cc); color: #fff; font-family: var(--sans, sans-serif); font-weight: 600; line-height: 1; vertical-align: -3px; }
+  .sync { list-style: none; margin: 4px 0 0; padding: 0; }
+  .sync li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line, #e5dfd7); font-size: 14px; }
+  .sync li:last-child { border-bottom: 0; }
+  .sync .sync-st { font: 500 10px/1 var(--mono, monospace); letter-spacing: .05em; text-transform: uppercase; padding: 3px 6px; border-radius: 3px; margin-left: 4px; background: #dff6e2; color: #2f6b3a; vertical-align: 1px; }
+  .sync li.sync-skipped .sync-st { background: #f3ead6; color: #7d5e22; }
+  .sync li.sync-failed .sync-st { background: #f7e4df; color: #a2382a; }
+  .sync .sync-sum { color: var(--ink-2, #454341); margin-top: 2px; }
+  .sync-req { margin-top: 6px; }
+  .sync-req summary { cursor: pointer; }
+  .sync-req .req { margin-top: 8px; }
+  .sync-req pre { margin: 4px 0 0; max-height: 220px; overflow: auto; background: #1d211f; color: #e6efe8; font: 400 11.5px/1.45 var(--mono, monospace); padding: 10px 12px; border-radius: 4px; white-space: pre-wrap; word-break: break-word; }`;
+  document.head.appendChild(st);
+})();

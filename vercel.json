@@ -1,5 +1,6 @@
 {
   "functions": {
-    "api/triage.js": { "maxDuration": 60 }
+    "api/triage.js": { "maxDuration": 60 },
+    "api/documents.js": { "maxDuration": 30 }
   }
 }

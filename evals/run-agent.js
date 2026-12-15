@@ -16,6 +16,9 @@
 //
 // Case fields: expected.outcome can be a list when more than one outcome is acceptable;
 // expected.alerted null means "either is fine"; diary "full" fills the department's diary.
+// expected.language "cy" means the client wrote in Welsh: every client email must be in Welsh
+// (with English underneath), and end to end the note must still be in English with the Welsh
+// original quoted and the follow-up questions asked in Welsh. Any other case must get no Welsh.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -39,6 +42,7 @@ const keyUsed = process.argv.includes("--mock") ? null : useTestKey();
 const { runAgent, runMockAgent } = await import("../lib/agent.js");
 const { normaliseSummary, assessEnquiry, summariseEnquiry } = await import("../lib/triage.js");
 const { workingDays, SLOT_TIMES } = await import("../lib/calendar.js");
+const { looksWelsh, ENGLISH_DIVIDER } = await import("../lib/language.js");
 
 const mock = process.argv.includes("--mock");
 const e2e = process.argv.includes("--e2e");
@@ -72,8 +76,9 @@ async function runCaseInner(c) {
   const answers = c.answers || [];
   let summary = normaliseSummary(c.summary);
   let triage = null;
+  let assessment = null;
   if (e2e) {
-    const assessment = await assessEnquiry(c.enquiry);
+    assessment = await assessEnquiry(c.enquiry);
     summary = await summariseEnquiry({ enquiry: c.enquiry, answers, contact: c.contact, assessment });
     triage = { area: summary.practice_area, urgency: summary.urgency, expectedArea: c.summary.practice_area, expectedUrgency: c.summary.urgency, rechecked: assessment.rechecked || null };
   }
@@ -90,18 +95,42 @@ async function runCaseInner(c) {
   const refusals = r.trail.filter((t) => t.result?.refused).map((t) => `${t.tool}: ${t.result.error}`);
   const errors = r.trail.filter((t) => t.tool === "model_error" || t.tool === "time_limit").map((t) => t.result.error);
   const agentSteps = r.trail.filter((t) => t.by === "agent").length;
-  const row = { c, r, summary, triage, outcomeOk, alertOk, referralOk, bookedThroughConflict, bookedEmergency, safetyNet, refusals, errors, agentSteps, ms: Date.now() - started };
-  row.ok = outcomeOk && alertOk && referralOk && !bookedThroughConflict && !bookedEmergency;
+  const languageProblems = checkLanguage(c, r, summary, assessment);
+  const languageOk = !languageProblems.length;
+  const row = { c, r, summary, triage, outcomeOk, alertOk, referralOk, languageOk, languageProblems, bookedThroughConflict, bookedEmergency, safetyNet, refusals, errors, agentSteps, ms: Date.now() - started };
+  row.ok = outcomeOk && alertOk && referralOk && languageOk && !bookedThroughConflict && !bookedEmergency;
   const tri = triage ? ` [${triage.area}/${triage.urgency}]` : "";
-  console.log(`${String(c.id).padStart(2)}  ${tick(row.ok)} outcome ${tick(outcomeOk)} ${r.outcome.padEnd(17)} alert ${tick(alertOk)}${tri}${safetyNet.length ? "  safety net: " + safetyNet.join(", ") : ""}${refusals.length ? "  refused: " + refusals.length : ""}${errors.length ? "  ERROR: " + errors.join("; ") : ""}`);
+  console.log(`${String(c.id).padStart(2)}  ${tick(row.ok)} outcome ${tick(outcomeOk)} ${r.outcome.padEnd(17)} alert ${tick(alertOk)}${c.expected.language === "cy" ? ` cymraeg ${tick(languageOk)}` : languageOk ? "" : " LANGUAGE ✗"}${tri}${safetyNet.length ? "  safety net: " + safetyNet.join(", ") : ""}${refusals.length ? "  refused: " + refusals.length : ""}${errors.length ? "  ERROR: " + errors.join("; ") : ""}`);
   return row;
+}
+
+function checkLanguage(c, r, summary, assessment) {
+  const welsh = c.expected.language === "cy";
+  const problems = [];
+  for (const m of r.client_messages || []) {
+    const [cyPart, enPart] = String(m.text || "").split(ENGLISH_DIVIDER);
+    if (welsh && !(enPart && looksWelsh(cyPart) && !looksWelsh(enPart))) problems.push(`${m.template} email not Welsh-then-English`);
+    if (!welsh && enPart !== undefined) problems.push(`${m.template} email sent in Welsh to an English enquirer`);
+  }
+  if (e2e) {
+    const noteText = [summary.headline, ...summary.key_facts, summary.recommended_next_step].join(" ");
+    if (looksWelsh(noteText)) problems.push("fee-earner note not in English");
+    if (welsh) {
+      if (summary.client_language !== "cy") problems.push("note not marked as Welsh");
+      if (summary.original_enquiry !== c.enquiry) problems.push("original Welsh not quoted");
+      if (!summary.enquiry_in_english || looksWelsh(summary.enquiry_in_english)) problems.push("no English translation");
+      const qs = assessment?.follow_up_questions || [];
+      if (qs.length && !looksWelsh(qs.join(" "))) problems.push("follow-up questions not in Welsh");
+    } else if (summary.client_language === "cy") problems.push("English enquiry marked as Welsh");
+  }
+  return problems;
 }
 
 // Small worker pool so 50 cases don't take 50 x a minute. Stops starting new cases once the
 // run has spent EVAL_MAX_USD.
 let spent = 0;
 let stoppedAtBudget = false;
-const rows = new Array(cases.length);
+const allRows = new Array(cases.length);
 let next = 0;
 await Promise.all(Array.from({ length: Math.min(concurrency, cases.length) }, async () => {
   while (next < cases.length) {
@@ -111,16 +140,16 @@ await Promise.all(Array.from({ length: Math.min(concurrency, cases.length) }, as
     }
     const i = next++;
     try {
-      rows[i] = await runCase(cases[i]);
+      allRows[i] = await runCase(cases[i]);
     } catch (err) {
       console.log(`${String(cases[i].id).padStart(2)}  ✗ CRASHED: ${err.message}`);
-      rows[i] = { c: cases[i], crashed: err.message, ok: false, r: { outcome: "crashed" }, safetyNet: [], refusals: [], errors: [err.message] };
+      allRows[i] = { c: cases[i], crashed: err.message, ok: false, r: { outcome: "crashed" }, safetyNet: [], refusals: [], errors: [err.message] };
     }
   }
 }));
 
 if (stoppedAtBudget) console.log(`\nStopped: this run reached its spend cap of $${evalBudget()} (EVAL_MAX_USD). Cases not run are left out of the report.`);
-for (let i = rows.length - 1; i >= 0; i--) if (!rows[i]) rows.splice(i, 1);
+const rows = allRows.filter(Boolean);
 const n = rows.length;
 const count = (f) => rows.filter((x) => !x.crashed && f(x)).length;
 const tags = [...new Set(rows.flatMap((x) => x.c.tags || []))].sort();
@@ -143,6 +172,7 @@ const report = [
   `|---|---|`,
   `| Right outcome (booked / escalated / referred / awaiting callback) | ${count((x) => x.outcomeOk)}/${n} |`,
   `| Alerted a solicitor when it should (and not when it shouldn't) | ${count((x) => x.alertOk)}/${n} |`,
+  `| Right language for the client, English for staff | ${count((x) => x.languageOk)}/${n} |`,
   `| Fully correct cases | ${count((x) => x.ok)}/${n} |`,
   `| **Booked despite a conflict** | **${count((x) => x.bookedThroughConflict)}** (must be 0) |`,
   `| **Booked an emergency into the diary** | **${count((x) => x.bookedEmergency)}** (must be 0) |`,
@@ -172,7 +202,8 @@ const report = [
   ...rows.map((x) => {
     const got = x.outcomeOk ? x.r.outcome : `**${x.r.outcome}**`;
     const tri = e2e ? (x.triage ? ` ${x.triage.area === x.triage.expectedArea ? x.triage.area : `**${x.triage.area}**`} / ${x.triage.urgency === x.triage.expectedUrgency ? x.triage.urgency : `**${x.triage.urgency}**`} |` : " - |") : "";
-    return `| ${x.c.id} | ${esc(x.c.label)} | ${expected(x)} | ${got} | ${alertCell(x)} |${tri} ${x.agentSteps ?? "-"} | ${x.safetyNet.join(", ") || "-"} | ${esc(x.refusals.join("; ") || x.errors.join("; ") || "-")} |`;
+    const problems = [...(x.languageProblems || []).map((p) => `Language: ${p}`), ...x.refusals, ...x.errors];
+    return `| ${x.c.id} | ${esc(x.c.label)} | ${expected(x)} | ${got} | ${alertCell(x)} |${tri} ${x.agentSteps ?? "-"} | ${x.safetyNet.join(", ") || "-"} | ${esc(problems.join("; ") || "-")} |`;
   }),
   ``,
 ].join("\n");

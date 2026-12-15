@@ -45,6 +45,14 @@ The prompt tells the agent the rules, but a prompt can be ignored. Each tool enf
 
 Every action goes into an audit trail, shown in the staff view.
 
+## Welsh-language enquiries
+
+Enquirers can pick **Cymraeg** on the form, or just write in Welsh: the form notices and switches to Welsh by itself. From then on the client side is in Welsh: the follow-up questions, the 999 safety message, the thank-you message and every email. Emails go out in Welsh first with the English underneath, as is usual in Wales, and the "not legal advice" footer and duty solicitor line are added in both languages by code.
+
+Staff always work in English. The fee-earner note, alerts and escalations are in English, and the note shows the client's own Welsh words (quoted exactly by code, not by the AI) beside an English translation, with a reminder to offer a Welsh-speaking fee earner if the firm has one. Guardrails are the same in both languages.
+
+Detection is a word check in `lib/language.js` (it ignores Welsh place and people names in English enquiries). The Welsh wording was written without a native speaker: **have a fluent Welsh speaker check `lib/language.js` and the form text in `index.html` before real clients see it.** Firms can edit the English email wording in Settings; the Welsh wording is fixed for now.
+
 ## The back office: a simulated firm
 
 [`/firm.html`](firm.html) is the firm's side of the system:
@@ -77,6 +85,38 @@ Settings can't weaken a guardrail. They're checked on the server every time (`li
 With the default settings, every prompt is word for word what it was before settings existed, so the eval results still apply.
 
 In the demo, settings are saved in the visitor's browser and sent with each request, like the diary. Because of that, emails built from customised settings are always simulated, never sent, so nobody can use the demo to email arbitrary text (set `SEND_WITH_CUSTOM_SETTINGS=1` to override in a private deployment). A real deployment would store settings per firm behind a staff login.
+
+## Phone and out-of-hours cover
+
+[`/phone.html`](phone.html) shows what happens when nobody can answer: in the evening, at the weekend, or when every line is busy. None of the 54 South Wales firms we audited offers this.
+
+1. **Missed call, instant text back.** The caller gets a text straight away (fixed wording, no links) inviting them to reply with what they need, and telling them to call 999 if anyone is in danger.
+2. **Intake by text.** Their reply goes through the same triage as a web enquiry. The follow-up questions are sent one at a time by text, then the fee-earner note is written and the agent acts as usual. Clients with no email address get the agent's messages by text, using the same templates and the same guardrails (no free text, three-message cap, "not legal advice" footer).
+3. **Out-of-hours mode.** Office hours are Monday to Friday, 9am to 5:30pm, closed on bank holidays (`lib/hours.js`). Out of hours, code (not the model) changes three things:
+   - the acknowledgement says the office is closed and exactly when it reopens, so nothing promises "today" at midnight, and anything urgent also gets the 999 line
+   - an emergency texts the on-call solicitor as well as emailing the practice manager, because nobody reads email at 2am
+   - staff alerts and escalations are marked "out of hours"
+4. **The 9am briefing.** One summary of everything that came in overnight, with what needs someone first thing at the top. It's built from the matter register in code, not written by AI, so it only reports what was recorded.
+
+The page lets you choose when the call happens (tonight at 9:47pm, 2:14am, Saturday morning, or now), so the out-of-hours flow can be shown during the day. "Run the night" sends six contacts through between 5:50pm and 6:40am, including an emergency at 2:14am and a possible conflict. An ordinary web enquiry in office hours gets exactly the same prompt as before, so the eval results still apply.
+
+Calls and texts are simulated: there's no telephony account. A real deployment would connect the firm's phone line (e.g. Twilio or its VoIP provider) to the `missed_call` action and send texts through the same provider, and the on-call rota and office hours would be firm settings.
+
+## The document chasing agent
+
+Once the firm agrees to act, someone has to collect ID, proof of address, the signed client care letter and whatever else the matter needs, then chase it, often for weeks. The **Documents** tab in the back office runs a second agent that does this (`lib/documents.js`, `api/documents.js`):
+
+1. **Asks for the right list.** Every file gets photo ID, proof of address and the signed client care letter, plus what the matter needs: source of funds for conveyancing, the will and death certificate for probate, the signed no win, no fee agreement for personal injury, and so on.
+2. **Checks each document as it arrives**, and if one can't be accepted (expired ID, a bill older than three months, unsigned, pages missing) tells the client why, in fixed wording. In the demo you pick what the client sends; a real deployment would use a document reader or ID verification service.
+3. **Chases on a schedule.** Reminders go two working days apart, never at weekends or on bank holidays. The third reminder says the solicitor will call, and two working days later the fee earner is told the file has stalled.
+4. **Reads the client's replies with Claude.** "I'm away until the 29th" pauses reminders until then (at most 14 days). A question, a missing document or an unhappy client goes straight to the fee earner, and chasing stops.
+5. **Tells the fee earner when the file is complete**, and stops.
+
+Guardrails, in code: clients only get fixed templates with no links; at most one unprompted email a day; three reminders at most and a hard cap per file; a document rejected twice goes to a person rather than a second automated "no"; the AI can only pick one of five intents, and if it's unavailable a person reads the reply. Emails from this agent are always simulated in the demo.
+
+Press **Play** to watch three clients over two weeks (including Christmas): one sends everything after an out-of-date bill is turned away, one asks for time over Christmas, and one goes quiet until the fee earner is alerted. `npm test` includes 16 tests for these rules.
+
+![document chasing](docs/screenshot-documents.png)
 
 ## How it works
 
@@ -129,7 +169,7 @@ Both score the outcome (booked, escalated, referred or awaiting callback), wheth
 
 The rule-based agent misses the complaint about the firm and the "call me back, it's urgent" enquiry, which need judgement. The conflict logic and guardrails are deterministic code, so even a simple planner can't get the safety-critical parts wrong. Full results: [`evals/agent-results-model.md`](evals/agent-results-model.md), [`evals/agent-results-e2e.md`](evals/agent-results-e2e.md) and [`evals/agent-results-mock.md`](evals/agent-results-mock.md).
 
-`npm test` runs 19 guardrail tests offline. In each one, a scripted "model" deliberately tries to break a rule, and the test checks that the code stops it. They cover:
+`npm test` runs the guardrail tests offline (including 11 for out-of-hours cover and texting). In each one, a scripted "model" deliberately tries to break a rule, and the test checks that the code stops it. They cover:
 
 - booking before the conflict check, or through a conflict
 - writing free text to the client
@@ -180,7 +220,8 @@ Without an API key it runs in **demo mode**, using the keyword baseline so you c
 
 - Connect the diary to Google Calendar or Cal.com, and the conflict check and matters to Clio
 - Trigger the agent from the firm's enquiries inbox as well as the web form
-- Scheduled follow-ups: chase clients who haven't sent documents, and send a morning summary to each department
+- Run the document agent on a real schedule against stored files, with a real document reader for the checks
+- Send a morning summary to each department
 - Store runs in a database so each enquiry has a persistent history
 - Grow both eval sets using real (anonymised) enquiries from a pilot firm
 

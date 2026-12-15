@@ -110,15 +110,25 @@
   .navlink:hover { border-color: var(--ink); }
   .after-link { display: inline-block; margin-top: 14px; font: 500 14px/1.3 var(--sans); color: var(--ink); }
 
+  .langbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .lang { display: inline-flex; border: 1px solid var(--line-2); border-radius: 4px; overflow: hidden; }
+  .lang button { background: var(--card); border: 0; padding: 7px 12px; font: 500 12px/1 var(--sans); color: var(--ink-2); }
+  .lang button + button { border-left: 1px solid var(--line-2); }
+  .lang button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .alert.lang-note { background: var(--green-soft); color: var(--green); border: 1px solid #bfe5c5; font-size: 14px; }
+  .badge.welsh { background: #fff; color: #b0262f; border-color: #e9c4c6; }
+  .quote { margin: 0; padding: 10px 14px; border-left: 3px solid var(--line-2); background: var(--paper); font-style: italic; white-space: pre-wrap; }
+  .translation { margin: 8px 0 0; white-space: pre-wrap; }
+
+  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
   footer { max-width: 1200px; margin: 0 auto; padding: 22px 32px 40px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   footer a { color: inherit; }
-  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 </style>
 </head>
 <body>
 <header>
   <h1 id="firmName">Harbour &amp; Co Solicitors</h1>
-  <nav class="nav"><span class="eyebrow">Intake demo · fictional firm</span><a class="navlink" href="/firm.html">Back office: diary, matters, inbox →</a></nav>
+  <nav class="nav"><span class="eyebrow">Intake demo · fictional firm</span><a class="navlink" href="/phone.html">Missed calls and out of hours</a><a class="navlink" href="/firm.html">Back office: diary, matters, inbox →</a></nav>
 </header>
 <div class="demo-banner" id="demoBanner" hidden>
   Demo mode: no API key is set, so a simple keyword matcher is standing in for the AI.
@@ -133,40 +143,48 @@
 <main>
   <!-- CLIENT SIDE -->
   <section class="panel" id="client">
-    <span class="eyebrow">01 · Client view</span>
-    <h3>Tell us how we can help</h3>
-    <p class="sub">Takes about two minutes. A member of our team will get back to you.</p>
+    <div class="langbar">
+      <span class="eyebrow">01 · Client view</span>
+      <div class="lang" role="group" aria-label="Language / Iaith">
+        <button type="button" data-lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="cy" aria-pressed="false" lang="cy">Cymraeg</button>
+      </div>
+    </div>
+    <h3 data-t="title">Tell us how we can help</h3>
+    <p class="sub" data-t="sub">Takes about two minutes. A member of our team will get back to you.</p>
 
+    <div id="langNote" class="alert lang-note" hidden></div>
     <div id="safety" class="alert danger" hidden></div>
 
     <form id="step1">
       <div class="row">
-        <div><label for="name">Your name</label><input id="name" type="text" required autocomplete="name"></div>
-        <div><label for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel"></div>
+        <div><label for="name" data-t="name">Your name</label><input id="name" type="text" required autocomplete="name"></div>
+        <div><label for="phone" data-t="phone">Phone</label><input id="phone" type="tel" autocomplete="tel"></div>
       </div>
-      <label for="email">Email</label>
+      <label for="email" data-t="email">Email</label>
       <input id="email" type="email" required autocomplete="email">
-      <label for="enquiry">What's happened? Tell us in your own words.</label>
+      <label for="enquiry" data-t="enquiry">What's happened? Tell us in your own words.</label>
       <textarea id="enquiry" required placeholder="e.g. I was dismissed from my job last week after raising a complaint about my manager…"></textarea>
       <!-- Spam trap: hidden from people, so only bots fill it in (see lib/guard.js). -->
       <div class="hp" aria-hidden="true"><label for="fax_only">Leave this empty</label><input id="fax_only" name="fax_only" type="text" tabindex="-1" autocomplete="off"></div>
       <label class="consent"><input type="checkbox" id="consent" required>
-        I understand this form does not give legal advice and that my details will be used to respond to my enquiry.</label>
+        <span data-t="consent">I understand this form does not give legal advice and that my details will be used to respond to my enquiry.</span></label>
       <button type="submit" class="btn" id="btn1">Continue</button>
       <div class="error" id="err1"></div>
       <div class="samples">
-        <span class="eyebrow">Try a sample enquiry</span>
+        <span class="eyebrow" data-t="samples">Try a sample enquiry</span>
         <div class="chips">
           <button type="button" class="chip" data-sample="0">Dismissal</button>
           <button type="button" class="chip" data-sample="1">House purchase</button>
           <button type="button" class="chip" data-sample="2">Court claim (conflict)</button>
           <button type="button" class="chip" data-sample="3">Out of scope</button>
+          <button type="button" class="chip" data-sample="4">Written in Welsh</button>
         </div>
       </div>
     </form>
 
     <form id="step2" hidden>
-      <p class="lead">Thanks. A few quick questions so the right person can help you.</p>
+      <p class="lead" data-t="lead">Thanks. A few quick questions so the right person can help you.</p>
       <div id="questions"></div>
       <button type="submit" class="btn" id="btn2">Send my enquiry</button>
       <div class="error" id="err2"></div>
@@ -175,7 +193,7 @@
     <div id="step3" hidden>
       <div class="alert info" id="thanks"></div>
       <a class="after-link" href="/firm.html">See it in the firm's diary and inbox →</a><br>
-      <button type="button" class="btn-text" id="restart">Start a new enquiry</button>
+      <button type="button" class="btn-text" id="restart" data-t="restart">Start a new enquiry</button>
     </div>
   </section>
 
@@ -198,12 +216,73 @@
 
 <script src="/firm-shared.js"></script>
 <script>
-const SAMPLES = [
+const SAMPLES_EN = [
   "I was dismissed from my job last Thursday after five years. They said it was about performance but it happened two weeks after I raised a grievance about my manager. I want to know if I can do anything about it.",
   "We've had an offer accepted on our first home in Bridgend, £215,000, with a mortgage in principle from Nationwide. We need a solicitor for the purchase and would like a quote.",
   "I got a claim form from a company called Westbay Supplies saying I owe them £8,400 for stock. I dispute it because half the order never arrived. The papers came about ten days ago.",
   "My son has been arrested and is at Bridgend police station right now. They say he'll be interviewed this afternoon.",
 ];
+// Welsh versions of the same samples. In English mode the last chip fills in a Welsh enquiry
+// to show that writing in Welsh switches the form to Welsh by itself.
+const SAMPLES_CY = [
+  "Cefais fy niswyddo o fy swydd ddydd Iau diwethaf ar ôl pum mlynedd. Dywedon nhw mai oherwydd fy mherfformiad oedd hyn, ond digwyddodd bythefnos ar ôl i mi wneud cwyn am fy rheolwr. Rydw i eisiau gwybod a alla i wneud unrhyw beth am y peth.",
+  "Mae ein cynnig ar ein cartref cyntaf ym Mhen-y-bont wedi cael ei dderbyn, £215,000, gyda chytundeb morgais mewn egwyddor gan Nationwide. Rydym angen cyfreithiwr ar gyfer y pryniant a hoffem gael pris.",
+  "Cefais ffurflen hawlio gan gwmni o'r enw Westbay Supplies yn dweud fy mod yn ddyledus iddyn nhw £8,400 am stoc. Rydw i'n anghytuno oherwydd ni chyrhaeddodd hanner yr archeb erioed. Daeth y papurau tua deg diwrnod yn ôl.",
+  "Mae fy mab wedi cael ei arestio ac mae e yng ngorsaf heddlu Pen-y-bont nawr. Maen nhw'n dweud y bydd yn cael ei gyfweld y prynhawn yma.",
+];
+
+// Client-side wording. The staff view stays in English: it's for the firm.
+// The Welsh was written without a native speaker; have it checked before real use.
+const T = {
+  en: {
+    title: "Tell us how we can help", sub: "Takes about two minutes. A member of our team will get back to you.",
+    name: "Your name", phone: "Phone", email: "Email", enquiry: "What's happened? Tell us in your own words.",
+    placeholder: "e.g. I was dismissed from my job last week after raising a complaint about my manager…",
+    consent: "I understand this form does not give legal advice and that my details will be used to respond to my enquiry.",
+    samples: "Try a sample enquiry", chips: ["Dismissal", "House purchase", "Court claim (conflict)", "Out of scope", "Written in Welsh"],
+    lead: "Thanks. A few quick questions so the right person can help you.",
+    cont: "Continue", checking: "Checking…", send: "Send my enquiry", sending: "Sending…", restart: "Start a new enquiry",
+  },
+  cy: {
+    title: "Sut gallwn ni helpu?", sub: "Mae'n cymryd tua dau funud. Bydd aelod o'n tîm yn cysylltu â chi.",
+    name: "Eich enw", phone: "Ffôn", email: "E-bost", enquiry: "Beth sydd wedi digwydd? Dywedwch wrthym yn eich geiriau eich hun.",
+    placeholder: "e.e. Cefais fy niswyddo o fy swydd yr wythnos diwethaf ar ôl gwneud cwyn am fy rheolwr…",
+    consent: "Rwy'n deall nad yw'r ffurflen hon yn rhoi cyngor cyfreithiol ac y bydd fy manylion yn cael eu defnyddio i ateb fy ymholiad.",
+    samples: "Rhowch gynnig ar ymholiad enghreifftiol", chips: ["Diswyddo", "Prynu tŷ", "Hawliad llys (gwrthdaro)", "Tu allan i'n meysydd"],
+    lead: "Diolch. Ychydig o gwestiynau cyflym er mwyn i'r person iawn allu eich helpu.",
+    cont: "Parhau", checking: "Wrthi'n gwirio…", send: "Anfon fy ymholiad", sending: "Wrthi'n anfon…", restart: "Dechrau ymholiad newydd",
+    switched: "Rydym wedi gweld eich bod wedi ysgrifennu yn Gymraeg, felly byddwn yn parhau yn Gymraeg. (We noticed you wrote in Welsh, so we'll carry on in Welsh.)",
+  },
+};
+const CY_AREAS = { conveyancing: "Trawsgludo", family: "Cyfraith Teulu", wills_probate: "Ewyllysiau a Phrofiant", employment: "Cyflogaeth", personal_injury: "Anafiadau Personol", dispute_resolution: "Datrys Anghydfodau" };
+const CY_DAYS = ["Dydd Sul", "Dydd Llun", "Dydd Mawrth", "Dydd Mercher", "Dydd Iau", "Dydd Gwener", "Dydd Sadwrn"];
+const CY_MONTHS = ["Ionawr", "Chwefror", "Mawrth", "Ebrill", "Mai", "Mehefin", "Gorffennaf", "Awst", "Medi", "Hydref", "Tachwedd", "Rhagfyr"];
+const slotLabelCy = (id) => {
+  const [date, time] = String(id || "").split("T");
+  const d = new Date(`${date}T12:00:00Z`);
+  return isNaN(d) ? "" : `${CY_DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${CY_MONTHS[d.getUTCMonth()]}, ${time}`;
+};
+
+let lang = "en";
+const t = (k) => T[lang][k] ?? T.en[k];
+
+function setLang(next, { switched = false } = {}) {
+  lang = next === "cy" ? "cy" : "en";
+  document.documentElement.lang = lang === "cy" ? "cy" : "en-GB";
+  document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  $("client").setAttribute("lang", lang === "cy" ? "cy" : "en-GB");
+  document.querySelectorAll("#client [data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+  $("enquiry").placeholder = t("placeholder");
+  document.querySelectorAll("[data-sample]").forEach((b, i) => {
+    const label = t("chips")[i];
+    b.hidden = !label;
+    if (label) b.textContent = label;
+  });
+  if (!$("btn1").disabled) $("btn1").textContent = t("cont");
+  if (!$("btn2").disabled) $("btn2").textContent = t("send");
+  $("langNote").hidden = !switched;
+  if (switched) $("langNote").textContent = T.cy.switched;
+}
 
 const $ = (id) => document.getElementById(id);
 const list = (items, cls = "") => items && items.length ? `<ul>${items.map((i) => `<li class="${cls}">${esc(i)}</li>`).join("")}</ul>` : "<span class='sheet-status'>None</span>";
@@ -230,11 +309,15 @@ function busy(btn, on, label) {
   btn.innerHTML = on ? `<span class="spinner"></span>${label}` : label;
 }
 
+document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
+
 document.querySelectorAll("[data-sample]").forEach((b) =>
   b.addEventListener("click", () => {
-    $("enquiry").value = SAMPLES[b.dataset.sample];
-    if (!$("name").value) $("name").value = "Sam Jones";
-    if (!$("email").value) $("email").value = "sam.jones@example.com";
+    const i = Number(b.dataset.sample);
+    const welsh = lang === "cy" || i === 4;
+    $("enquiry").value = lang === "cy" ? SAMPLES_CY[i] : i === 4 ? SAMPLES_CY[0] : SAMPLES_EN[i];
+    if (!$("name").value) $("name").value = welsh ? "Dafydd Jones" : "Sam Jones";
+    if (!$("email").value) $("email").value = welsh ? "dafydd.jones@example.com" : "sam.jones@example.com";
   })
 );
 
@@ -245,10 +328,12 @@ $("step1").addEventListener("submit", async (e) => {
     contact: { name: $("name").value.trim(), email: $("email").value.trim(), phone: $("phone").value.trim() },
     enquiry: $("enquiry").value.trim(),
   };
-  busy($("btn1"), true, "Checking…");
+  busy($("btn1"), true, t("checking"));
   try {
-    const { assessment } = await api({ action: "assess", enquiry: state.enquiry, website: $("fax_only").value });
+    const { assessment } = await api({ action: "assess", enquiry: state.enquiry, language: lang, website: $("fax_only").value });
     state.assessment = assessment;
+    // Wrote in Welsh with the form in English: carry on in Welsh.
+    if (assessment.language === "cy" && lang !== "cy") setLang("cy", { switched: true });
     renderAssessment(assessment);
     if (assessment.safety_message) {
       $("safety").textContent = assessment.safety_message;
@@ -264,7 +349,7 @@ $("step1").addEventListener("submit", async (e) => {
   } catch (err) {
     $("err1").textContent = err.message;
   } finally {
-    busy($("btn1"), false, "Continue");
+    busy($("btn1"), false, t("cont"));
   }
 });
 
@@ -276,13 +361,13 @@ $("step2").addEventListener("submit", async (e) => {
 
 async function submitFinal(answers) {
   $("err2").textContent = "";
-  busy($("btn2"), true, "Sending…");
+  busy($("btn2"), true, t("sending"));
   $("agentCard").innerHTML = `<div class="card"><h3>2 · Note and agent</h3><div class="working"><span class="spinner"></span>Writing the fee-earner note, then the agent checks conflicts, the diary and who needs to know…</div></div>`;
   $("agentCard").hidden = false;
   try {
     firmStore = FirmStore.load();
     const { summary, agent } = await api({
-      action: "submit", enquiry: state.enquiry, contact: state.contact, answers, website: $("fax_only").value,
+      action: "submit", enquiry: state.enquiry, contact: state.contact, answers, language: lang, website: $("fax_only").value,
       assessment: state.assessment, diary: FirmStore.diaryPayload(firmStore),
     });
     FirmStore.record(firmStore, { contact: state.contact, enquiry: state.enquiry, summary, agent });
@@ -297,14 +382,23 @@ async function submitFinal(answers) {
       $("agentCard").innerHTML = `<div class="card"><h3>3 · Agent actions</h3><div class="error">${esc(err.message)}</div></div>`;
     }
   } finally {
-    busy($("btn2"), false, "Send my enquiry");
+    busy($("btn2"), false, t("send"));
   }
 }
 
 function showThanks(summary, agent) {
   const first = esc(state.contact.name.split(" ")[0] || "there");
   let msg;
-  if (agent?.booking) {
+  if (lang === "cy") {
+    const area = esc(CY_AREAS[summary.practice_area] || AREA_LABELS[summary.practice_area]);
+    msg = agent?.booking
+      ? `Diolch ${first}. Mae eich ymgynghoriad dros y ffôn gyda'n tîm ${area} wedi'i drefnu ar gyfer <strong>${esc(slotLabelCy(agent.booking.slot_id))}</strong>. Rydym wedi anfon e-bost atoch i gadarnhau.`
+      : summary.practice_area === "other"
+        ? `Diolch ${first}. Nid yw hwn yn faes rydym yn ymdrin ag ef, ond rydym wedi cael eich ymholiad a byddwn yn ateb gyda manylion rhywun a allai helpu.`
+        : summary.urgency === "urgent" || summary.urgency === "emergency"
+          ? `Diolch ${first}. Rydym wedi nodi bod eich ymholiad yn flaenoriaeth a bydd rhywun o'n tîm ${area} yn cysylltu â chi cyn gynted â phosibl.`
+          : `Diolch ${first}. Bydd rhywun o'n tîm ${area} yn cysylltu â chi, fel arfer o fewn un diwrnod gwaith.`;
+  } else if (agent?.booking) {
     msg = `Thanks ${first}. Your phone consultation with our ${esc(AREA_LABELS[summary.practice_area])} team is booked for <strong>${esc(agent.booking.label)}</strong>. We've emailed you a confirmation.`;
   } else if (summary.practice_area === "other") {
     msg = `Thanks ${first}. This isn't an area we cover, but we've received your enquiry and will reply with details of someone who may be able to help.`;
@@ -319,8 +413,9 @@ function showThanks(summary, agent) {
   $("step3").hidden = false;
 }
 
-function badges(area, urgency, confidence) {
+function badges(area, urgency, confidence, language) {
   return `<div class="badges">
+    ${language === "cy" ? `<span class="badge welsh">Client wrote in Welsh</span>` : ""}
     <span class="badge area">${esc(AREA_LABELS[area] || area)}</span>
     <span class="badge ${esc(urgency)}">${esc(urgency[0].toUpperCase() + urgency.slice(1))}</span>
     ${confidence != null ? `<span class="badge">Confidence ${Math.round(confidence * 100)}%</span>` : ""}
@@ -332,10 +427,11 @@ function renderAssessment(a) {
   $("summaryCard").hidden = true;
   $("assessCard").innerHTML = `<div class="card">
     <h3>1 · Live triage</h3>
-    ${badges(a.practice_area, a.urgency, a.confidence)}
+    ${badges(a.practice_area, a.urgency, a.confidence, a.language)}
     ${a.urgency_reasons.length ? `<div class="field"><b>Why this urgency</b>${list(a.urgency_reasons)}</div>` : ""}
     <div class="field"><b>Key facts so far</b>${list(a.key_facts)}</div>
     <div class="field"><b>Still missing</b>${list(a.missing_info)}</div>
+    ${a.language === "cy" && a.follow_up_questions?.length ? `<div class="field"><b>Follow-up questions asked (in Welsh)</b>${list(a.follow_up_questions)}</div>` : ""}
   </div>`;
   $("assessCard").hidden = false;
 }
@@ -347,7 +443,8 @@ function renderSummary(s) {
   $("summaryCard").innerHTML = `<div class="card">
     <h3>2 · Fee-earner note</h3>
     <p class="headline">${esc(s.headline)}</p>
-    ${badges(s.practice_area, s.urgency)}
+    ${badges(s.practice_area, s.urgency, null, s.client_language)}
+    ${s.client_language === "cy" ? welshFields(s) : ""}
     <div class="field"><b>Client</b>${esc(state.contact.name)} · ${esc(state.contact.email)}${state.contact.phone ? " · " + esc(state.contact.phone) : ""}</div>
     <div class="field"><b>Other parties (conflict check)</b>${list(s.other_parties)}</div>
     <div class="field"><b>Key facts</b>${list(s.key_facts)}</div>
@@ -359,6 +456,14 @@ function renderSummary(s) {
   $("summaryCard").hidden = false;
 }
 
+// The client's own Welsh words, quoted exactly by code, beside the AI's English translation.
+function welshFields(s) {
+  const original = [s.original_enquiry, ...(s.original_answers || []).map((a) => `${a.question}\n${a.answer}`)].filter(Boolean).join("\n\n");
+  return `<div class="field"><b>Language</b>${esc(s.language_note)}</div>
+    <div class="field"><b>Client's own words (Welsh)</b><p class="quote" lang="cy">${esc(original)}</p>
+    ${s.enquiry_in_english ? `<p class="translation"><strong>English translation:</strong> ${esc(s.enquiry_in_english)}</p>` : ""}</div>`;
+}
+
 function renderAgent(a) {
   const emails = a.client_messages.map((m) => `<div class="email"><strong>${esc(m.subject)}</strong>${esc(m.text)}</div>`).join("");
   $("agentCard").innerHTML = `<div class="card">
@@ -366,6 +471,7 @@ function renderAgent(a) {
     <p class="agent-outcome">${outcomeHeadline(a)}</p>
     <span class="sheet-status">Each step below was chosen by the agent. Anything marked "safety net" was done by code because the agent missed it.</span>
     ${renderSteps(a.trail)}
+    ${a.sync?.length ? `<div class="field"><b>Copied to the firm's systems</b>${renderSync(a.sync)}</div>` : ""}
     ${emails ? `<div class="field"><b>What the client received</b>${emails}</div>` : ""}
   </div>`;
   $("agentCard").hidden = false;
@@ -373,6 +479,7 @@ function renderAgent(a) {
 
 $("restart").addEventListener("click", () => {
   state = {};
+  $("langNote").hidden = true;
   ["step1"].forEach((id) => { $(id).reset(); $(id).hidden = false; });
   $("step2").hidden = true; $("step3").hidden = true; $("safety").hidden = true;
   $("assessCard").hidden = true; $("summaryCard").hidden = true; $("agentCard").hidden = true; $("firmEmpty").hidden = false;
