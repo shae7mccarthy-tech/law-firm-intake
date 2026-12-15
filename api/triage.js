@@ -6,6 +6,9 @@
 // { action: "assess", enquiry }                                         -> { assessment, demo }
 // { action: "submit", enquiry, answers, contact, assessment, diary }    -> { summary, agent, demo }
 // { action: "simulate", enquiry, contact, diary }                       -> { assessment, summary, agent, demo }
+// { action: "integrations", connect? }                                   -> { connectors, busy? }
+// "submit" and "simulate" also take "integrations": { diary, case }, the firm's connected
+// systems (lib/integrations.js). The agent's result is then copied there: agent.sync.
 //
 // "submit" writes the fee-earner note AND runs the agent in one server-side request, so an
 // enquiry can't be lost if the visitor closes the tab halfway, and the note is never taken
@@ -17,6 +20,7 @@ import { logToSheet } from "../lib/sheet.js";
 import { runAgent, runMockAgent } from "../lib/agent.js";
 import { diaryWindow } from "../lib/calendar.js";
 import { FIRM } from "../lib/firm.js";
+import { connectorList, importBusyTimes, syncToFirmSystems, CONNECTORS } from "../lib/integrations.js";
 import { cleanSettings, defaultSettings, previewTemplates, enabledAreas, PLACEHOLDERS, TEMPLATE_RULES, TEMPLATE_NAMES, FOOTER, POLICE_STATION_LINE, LIMITS } from "../lib/settings.js";
 
 const MAX_ENQUIRY = 4000;
@@ -83,6 +87,13 @@ export default async function handler(req, res) {
     });
   }
 
+  // Diary and case system connections: what's available, and the busy times read from a
+  // diary when it's first connected. Uses no AI, so not rate limited.
+  if (body.action === "integrations") {
+    const id = CONNECTORS[body.connect] ? body.connect : null;
+    return send(res, 200, { connectors: connectorList(), busy: id ? importBusyTimes(id, diaryWindow()) : undefined });
+  }
+
   if (rateLimited(req)) {
     return send(res, 429, { error: "Too many enquiries from this connection. Please try again later or call the office." });
   }
@@ -120,6 +131,13 @@ export default async function handler(req, res) {
         console.error("Agent failed:", err);
         await logToSheet({ contact, enquiry, summary, status: "needs_review", agent_note: `Agent failed: ${err.message}` });
         return send(res, 500, { error: "Your enquiry has been received, but something went wrong. We'll be in touch." });
+      }
+      // Copy the result to the firm's diary and case system. Never fails the enquiry.
+      try {
+        agent.sync = await syncToFirmSystems({ integrations: body.integrations, settings, contact, enquiry, summary, agent });
+      } catch (err) {
+        console.error("Sync failed:", err);
+        agent.sync = [];
       }
       return send(res, 200, { assessment: body.action === "simulate" ? assessment : undefined, summary, agent, demo: isDemoMode() });
     }
