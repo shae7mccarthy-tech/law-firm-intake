@@ -120,6 +120,7 @@
   .quote { margin: 0; padding: 10px 14px; border-left: 3px solid var(--line-2); background: var(--paper); font-style: italic; white-space: pre-wrap; }
   .translation { margin: 8px 0 0; white-space: pre-wrap; }
 
+  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
   footer { max-width: 1200px; margin: 0 auto; padding: 22px 32px 40px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   footer a { color: inherit; }
 </style>
@@ -164,6 +165,8 @@
       <input id="email" type="email" required autocomplete="email">
       <label for="enquiry" data-t="enquiry">What's happened? Tell us in your own words.</label>
       <textarea id="enquiry" required placeholder="e.g. I was dismissed from my job last week after raising a complaint about my manager…"></textarea>
+      <!-- Spam trap: hidden from people, so only bots fill it in (see lib/guard.js). -->
+      <div class="hp" aria-hidden="true"><label for="fax_only">Leave this empty</label><input id="fax_only" name="fax_only" type="text" tabindex="-1" autocomplete="off"></div>
       <label class="consent"><input type="checkbox" id="consent" required>
         <span data-t="consent">I understand this form does not give legal advice and that my details will be used to respond to my enquiry.</span></label>
       <button type="submit" class="btn" id="btn1">Continue</button>
@@ -327,7 +330,7 @@ $("step1").addEventListener("submit", async (e) => {
   };
   busy($("btn1"), true, t("checking"));
   try {
-    const { assessment } = await api({ action: "assess", enquiry: state.enquiry, language: lang });
+    const { assessment } = await api({ action: "assess", enquiry: state.enquiry, language: lang, website: $("fax_only").value });
     state.assessment = assessment;
     // Wrote in Welsh with the form in English: carry on in Welsh.
     if (assessment.language === "cy" && lang !== "cy") setLang("cy", { switched: true });
@@ -364,7 +367,7 @@ async function submitFinal(answers) {
   try {
     firmStore = FirmStore.load();
     const { summary, agent } = await api({
-      action: "submit", enquiry: state.enquiry, contact: state.contact, answers, language: lang,
+      action: "submit", enquiry: state.enquiry, contact: state.contact, answers, language: lang, website: $("fax_only").value,
       assessment: state.assessment, diary: FirmStore.diaryPayload(firmStore),
     });
     FirmStore.record(firmStore, { contact: state.contact, enquiry: state.enquiry, summary, agent });

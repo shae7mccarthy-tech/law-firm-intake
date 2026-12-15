@@ -14,22 +14,13 @@
 
 import { cleanSettings } from "../lib/settings.js";
 import { isDemoMode } from "../lib/triage.js";
+import { checkRate, clientIp, REFUSAL_MESSAGES } from "../lib/guard.js";
 import { catalogue, cleanFile, openFile, runDay, receiveDocument, classifyReply, applyReply, staffAction, todayInLondon, addDays } from "../lib/documents.js";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-// Only replies use the AI, so only replies are rate limited. In-memory, like the triage limit.
-const RATE_LIMIT = Number(process.env.RATE_LIMIT_PER_HOUR) || 20;
-const hits = new Map();
-function rateLimited(req) {
-  const ip = String(req.headers?.["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
-  const now = Date.now();
-  const recent = (hits.get(ip) || []).filter((t) => now - t < 3600_000);
-  recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > RATE_LIMIT;
-}
-
+// Only replies use the AI, so only replies are rate limited (lib/guard.js, shared with the
+// enquiry form so one connection's limit covers both).
 export default async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST" });
   let body = req.body;
@@ -79,7 +70,8 @@ export default async function handler(req, res) {
         if (!file) return send(res, 400, { error: "Unknown file." });
         const text = String(body.text || "").trim().slice(0, 2000);
         if (text.length < 2) return send(res, 400, { error: "Type the client's reply first." });
-        if (rateLimited(req)) return send(res, 429, { error: "Too many replies from this connection. Please try again later." });
+        const refused = checkRate([`ip:${clientIp(req)}`]);
+        if (refused) return send(res, 429, { error: REFUSAL_MESSAGES[refused] });
         const classification = await classifyReply(text, date);
         return send(res, 200, { ...applyReply(file, { text, date, classification }, settings), classification });
       }

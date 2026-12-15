@@ -184,6 +184,10 @@ The baseline handles clean enquiries but none of the messy ones. The model gets 
 
 A perfect score on 26 cases doesn't prove the system is perfect. It shows the test set is too small and too easy. The next step is a larger set of real, anonymised enquiries from a pilot firm, weighted towards borderline cases.
 
+## AI costs
+
+About 3p per enquiry in AI, so roughly £9 a month for a firm with 300 website enquiries. Triage runs on the small model (re-checked on the bigger one when unsure), the agent's instructions are cached, spend caps and spam limits are enforced in code, and evals use a separate test key with a spend cap. See [docs/ai-costs.md](docs/ai-costs.md) for the controls, the settings and the Anthropic Console set-up, and [evals/cost-estimate.md](evals/cost-estimate.md) for the working.
+
 ## Run it locally
 
 ```bash
@@ -200,7 +204,7 @@ Without an API key it runs in **demo mode**, using the keyword baseline so you c
 ## Deploy
 
 1. Push to GitHub and import the repo into [Vercel](https://vercel.com). No build settings are needed.
-2. Add `ANTHROPIC_API_KEY`, `MODEL`, `FIRM_NAME`, and optionally `SHEET_WEBHOOK_URL`, `SHEET_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM` as environment variables.
+2. Add `ANTHROPIC_API_KEY`, `FIRM_NAME`, and optionally `SHEET_WEBHOOK_URL`, `SHEET_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM` as environment variables.
 3. For the Google Sheet, follow the steps at the top of `sheets/apps-script.gs`. If you set up the sheet before the agent was added, redeploy the script: it now also writes the status, booking and agent note.
 
 ## Limitations and what a real deployment would need
