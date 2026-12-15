@@ -13,7 +13,7 @@
     "eval:mock": "node evals/run.js --mock",
     "eval:agent": "node evals/run-agent.js",
     "eval:agent:mock": "node evals/run-agent.js --mock",
-    "test": "node --test evals/guardrails.test.js tests/settings.test.js tests/language.test.js"
+    "test": "node --test evals/guardrails.test.js tests/settings.test.js tests/integrations.test.js tests/language.test.js"
   },
   "author": "Shae McCarthy",
   "license": "MIT"
