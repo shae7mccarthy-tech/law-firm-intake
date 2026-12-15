@@ -112,6 +112,7 @@
 
   footer { max-width: 1200px; margin: 0 auto; padding: 22px 32px 40px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   footer a { color: inherit; }
+  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 </style>
 </head>
 <body>
@@ -147,6 +148,8 @@
       <input id="email" type="email" required autocomplete="email">
       <label for="enquiry">What's happened? Tell us in your own words.</label>
       <textarea id="enquiry" required placeholder="e.g. I was dismissed from my job last week after raising a complaint about my manager…"></textarea>
+      <!-- Spam trap: hidden from people, so only bots fill it in (see lib/guard.js). -->
+      <div class="hp" aria-hidden="true"><label for="fax_only">Leave this empty</label><input id="fax_only" name="fax_only" type="text" tabindex="-1" autocomplete="off"></div>
       <label class="consent"><input type="checkbox" id="consent" required>
         I understand this form does not give legal advice and that my details will be used to respond to my enquiry.</label>
       <button type="submit" class="btn" id="btn1">Continue</button>
@@ -244,7 +247,7 @@ $("step1").addEventListener("submit", async (e) => {
   };
   busy($("btn1"), true, "Checking…");
   try {
-    const { assessment } = await api({ action: "assess", enquiry: state.enquiry });
+    const { assessment } = await api({ action: "assess", enquiry: state.enquiry, website: $("fax_only").value });
     state.assessment = assessment;
     renderAssessment(assessment);
     if (assessment.safety_message) {
@@ -279,7 +282,7 @@ async function submitFinal(answers) {
   try {
     firmStore = FirmStore.load();
     const { summary, agent } = await api({
-      action: "submit", enquiry: state.enquiry, contact: state.contact, answers,
+      action: "submit", enquiry: state.enquiry, contact: state.contact, answers, website: $("fax_only").value,
       assessment: state.assessment, diary: FirmStore.diaryPayload(firmStore),
     });
     FirmStore.record(firmStore, { contact: state.contact, enquiry: state.enquiry, summary, agent });

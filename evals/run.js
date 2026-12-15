@@ -16,6 +16,9 @@ if (fs.existsSync(envPath)) {
   }
 }
 
+const { useTestKey, costSection, modelsLine } = await import("./eval-costs.js");
+const { metered } = await import("../lib/usage.js");
+if (!process.argv.includes("--mock")) useTestKey();
 const { assessEnquiry, isDemoMode } = await import("../lib/triage.js");
 
 const forceMock = process.argv.includes("--mock");
@@ -23,7 +26,7 @@ if (!forceMock && isDemoMode()) {
   console.error("No ANTHROPIC_API_KEY set. Add it to .env, or run with --mock.");
   process.exit(1);
 }
-const mode = forceMock ? "mock" : process.env.MODEL || "claude-sonnet-5-5";
+const mode = forceMock ? "mock" : modelsLine(["triage", "triage_check"]);
 
 const cases = JSON.parse(fs.readFileSync(path.join(here, "cases.json"), "utf8"));
 const rows = [];
@@ -31,9 +34,9 @@ let areaHits = 0, urgentHits = 0, missedUrgent = 0;
 
 for (const c of cases) {
   const started = Date.now();
-  let a;
+  let a, usage;
   try {
-    a = await assessEnquiry(c.enquiry, { forceMock });
+    ({ result: a, usage } = await metered(() => assessEnquiry(c.enquiry, { forceMock })));
   } catch (err) {
     console.error(`Case ${c.id} failed: ${err.message}`);
     a = { practice_area: "ERROR", urgency: "ERROR" };
@@ -44,7 +47,7 @@ for (const c of cases) {
   if (areaOk) areaHits++;
   if (urgentOk) urgentHits++;
   if (c.expected_urgent && !flaggedUrgent) missedUrgent++;
-  rows.push({ ...c, got_area: a.practice_area, got_urgency: a.urgency, areaOk, urgentOk, ms: Date.now() - started });
+  rows.push({ ...c, usage, rechecked: a.rechecked, got_area: a.practice_area, got_urgency: a.urgency, areaOk, urgentOk, ms: Date.now() - started });
   console.log(`${String(c.id).padStart(2)}  area ${areaOk ? "✓" : "✗"} ${a.practice_area.padEnd(18)} urgency ${urgentOk ? "✓" : "✗"} ${a.urgency}`);
 }
 
@@ -62,7 +65,9 @@ const report = [
   `| Practice area correct | ${areaHits}/${n} (${pct(areaHits)}) |`,
   `| Urgent / not urgent correct | ${urgentHits}/${n} (${pct(urgentHits)}) |`,
   `| Urgent matters missed | ${missedUrgent}/${urgentTotal} |`,
+  ...(forceMock ? [] : [`| Re-checked on the bigger model | ${rows.filter((r) => r.rechecked).length}/${n} |`]),
   ``,
+  ...(forceMock ? [] : costSection(rows, { title: "Cost per enquiry (triage only)" })),
   `| # | Expected area | Got | Expected urgent | Got urgency |`,
   `|---|---|---|---|---|`,
   ...rows.map((r) => `| ${r.id} | ${r.expected_area} | ${r.areaOk ? "" : "**"}${r.got_area}${r.areaOk ? "" : "**"} | ${r.expected_urgent ? "yes" : "no"} | ${r.urgentOk ? "" : "**"}${r.got_urgency}${r.urgentOk ? "" : "**"} |`),

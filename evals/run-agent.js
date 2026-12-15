@@ -5,6 +5,9 @@
 //   node evals/run-agent.js --mock   -> the rule-based demo agent, as a baseline
 //   --only=3,11,40                   -> run just those case ids (handy while fixing failures)
 //   CONCURRENCY=6                    -> how many cases run at once (default 5)
+//   ANTHROPIC_TEST_KEY / EVAL_MAX_USD  -> separate test key and a spend cap (evals/eval-costs.js)
+//
+// The report also gives the cost of each enquiry, from the token usage the API returns.
 //
 // For each case it checks: did it end in the right place (booked / escalated / referred /
 // awaiting_callback), did it alert a solicitor when it should, did it ever book through a
@@ -30,6 +33,9 @@ if (fs.existsSync(envPath)) {
 delete process.env.RESEND_API_KEY;
 delete process.env.SHEET_WEBHOOK_URL;
 
+const { useTestKey, evalBudget, costSection, modelsLine } = await import("./eval-costs.js");
+const { metered, fmtUsd } = await import("../lib/usage.js");
+const keyUsed = process.argv.includes("--mock") ? null : useTestKey();
 const { runAgent, runMockAgent } = await import("../lib/agent.js");
 const { normaliseSummary, assessEnquiry, summariseEnquiry } = await import("../lib/triage.js");
 const { workingDays, SLOT_TIMES } = await import("../lib/calendar.js");
@@ -45,7 +51,7 @@ if (!mock && !process.env.ANTHROPIC_API_KEY) {
   console.error("No ANTHROPIC_API_KEY set. Add it to .env, or run with --mock.");
   process.exit(1);
 }
-const model = mock ? "mock" : process.env.AGENT_MODEL || process.env.MODEL || "claude-sonnet-5-5";
+const model = mock ? "mock" : modelsLine(e2e ? ["triage", "triage_check", "note", "agent"] : ["agent"]);
 const allCases = JSON.parse(fs.readFileSync(path.join(here, "agent-cases.json"), "utf8"));
 const cases = only.length ? allCases.filter((c) => only.includes(c.id)) : allCases;
 const concurrency = Math.max(1, Number(process.env.CONCURRENCY) || 5);
@@ -55,6 +61,13 @@ const listOf = (x) => (Array.isArray(x) ? x : [x]);
 const tick = (b) => (b ? "✓" : "✗");
 
 async function runCase(c) {
+  const { result: row, usage } = await metered(() => runCaseInner(c));
+  row.usage = usage;
+  spent += usage.usd;
+  return row;
+}
+
+async function runCaseInner(c) {
   const started = Date.now();
   const answers = c.answers || [];
   let summary = normaliseSummary(c.summary);
@@ -62,7 +75,7 @@ async function runCase(c) {
   if (e2e) {
     const assessment = await assessEnquiry(c.enquiry);
     summary = await summariseEnquiry({ enquiry: c.enquiry, answers, contact: c.contact, assessment });
-    triage = { area: summary.practice_area, urgency: summary.urgency, expectedArea: c.summary.practice_area, expectedUrgency: c.summary.urgency };
+    triage = { area: summary.practice_area, urgency: summary.urgency, expectedArea: c.summary.practice_area, expectedUrgency: c.summary.urgency, rechecked: assessment.rechecked || null };
   }
   const diary = c.diary === "full" ? fullDiary(summary.practice_area) : [];
   const input = { enquiry: c.enquiry, answers, contact: c.contact, summary, diary };
@@ -84,11 +97,18 @@ async function runCase(c) {
   return row;
 }
 
-// Small worker pool so 50 cases don't take 50 x a minute.
+// Small worker pool so 50 cases don't take 50 x a minute. Stops starting new cases once the
+// run has spent EVAL_MAX_USD.
+let spent = 0;
+let stoppedAtBudget = false;
 const rows = new Array(cases.length);
 let next = 0;
 await Promise.all(Array.from({ length: Math.min(concurrency, cases.length) }, async () => {
   while (next < cases.length) {
+    if (!mock && spent >= evalBudget()) {
+      stoppedAtBudget = true;
+      break;
+    }
     const i = next++;
     try {
       rows[i] = await runCase(cases[i]);
@@ -99,6 +119,8 @@ await Promise.all(Array.from({ length: Math.min(concurrency, cases.length) }, as
   }
 }));
 
+if (stoppedAtBudget) console.log(`\nStopped: this run reached its spend cap of $${evalBudget()} (EVAL_MAX_USD). Cases not run are left out of the report.`);
+for (let i = rows.length - 1; i >= 0; i--) if (!rows[i]) rows.splice(i, 1);
 const n = rows.length;
 const count = (f) => rows.filter((x) => !x.crashed && f(x)).length;
 const tags = [...new Set(rows.flatMap((x) => x.c.tags || []))].sort();
@@ -113,7 +135,9 @@ const report = [
     (e2e
       ? "End to end: the model triages the raw enquiry and writes the fee-earner note, then the agent acts on that note. No follow-up answers are given, as if the visitor skipped them."
       : "The agent acts on a fixed, hand-written fee-earner note for each enquiry, so this scores the agent's decisions on their own.") +
-    " Emails and sheet logging are switched off during evals.",
+    " Emails and sheet logging are switched off during evals." +
+    (keyUsed ? ` Ran on the ${keyUsed}.` : "") +
+    (stoppedAtBudget ? ` **Stopped early at the $${evalBudget()} spend cap.**` : ""),
   ``,
   `| Metric | Score |`,
   `|---|---|`,
@@ -126,10 +150,12 @@ const report = [
   `| Actions refused by guardrails | ${rows.reduce((a, x) => a + x.refusals.length, 0)} |`,
   `| Model errors or crashes | ${rows.filter((x) => x.errors.length).length} |`,
   ...(e2e ? [
+    `| Triage re-checked on the bigger model | ${count((x) => x.triage?.rechecked)}/${n} |`,
     `| Triage picked the expected practice area | ${count((x) => x.triage.area === x.triage.expectedArea)}/${n} |`,
     `| Triage picked the expected urgency | ${count((x) => x.triage.urgency === x.triage.expectedUrgency)}/${n} |`,
   ] : []),
   ``,
+  ...(mock ? [] : costSection(rows, { title: "Cost per enquiry" })),
   `## By type of enquiry`,
   ``,
   `| Tag | Cases | Fully correct |`,
@@ -154,4 +180,5 @@ const report = [
 const out = path.join(here, `agent-results-${mock ? "mock" : e2e ? "e2e" : "model"}${only.length ? "-subset" : ""}.md`);
 fs.writeFileSync(out, report);
 console.log(`\nFully correct ${count((x) => x.ok)}/${n} · Outcome ${count((x) => x.outcomeOk)}/${n} · Alerts ${count((x) => x.alertOk)}/${n} · Booked through conflict ${count((x) => x.bookedThroughConflict)} · Booked emergency ${count((x) => x.bookedEmergency)} · Safety net used ${count((x) => x.safetyNet.length > 0)}`);
+if (!mock) console.log(`Spent ${fmtUsd(spent)} on ${n} enquiries (${fmtUsd(spent / Math.max(1, n))} each)`);
 console.log(`Report written to ${path.relative(process.cwd(), out)}`);
