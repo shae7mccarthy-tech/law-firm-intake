@@ -395,7 +395,7 @@ function renderMatters() {
     return `<details class="matter" id="matter-${esc(m.id)}">
       <summary>
         <div>
-          <div class="meta">${esc(m.id)} · ${esc(when(m))} · ${esc(AREA_LABELS[s.practice_area] || "")} · ${esc(s.urgency || "")}</div>
+          <div class="meta">${esc(m.id)} · ${esc(when(m))} · ${esc(AREA_LABELS[s.practice_area] || "")} · ${esc(s.urgency || "")}${s.client_language === "cy" ? " · Welsh" : ""}</div>
           <div class="title">${esc(s.headline)}</div>
           <div class="sub2">${esc(m.contact?.name)}${a.booking ? ` · consultation ${esc(a.booking.label)}` : ""}${a.escalated ? ` · with ${esc(a.escalated.to)}` : ""}</div>
         </div>
@@ -404,7 +404,8 @@ function renderMatters() {
       <div class="body">
         <div class="field"><b>What the agent did</b>${renderSteps(a.trail || [])}</div>
         ${s.risk_flags?.length ? `<div class="field"><b>Risk flags</b>${s.risk_flags.map((f) => `<div style="color:var(--red)">${esc(f)}</div>`).join("")}</div>` : ""}
-        <div class="field"><b>Original enquiry</b><div class="quote">${esc(m.enquiry)}</div></div>
+        <div class="field"><b>Original enquiry${s.client_language === "cy" ? " (in Welsh)" : ""}</b><div class="quote"${s.client_language === "cy" ? ' lang="cy"' : ""}>${esc(m.enquiry)}</div></div>
+        ${s.client_language === "cy" && s.enquiry_in_english ? `<div class="field"><b>English translation</b><div>${esc(s.enquiry_in_english)}</div><div style="color:var(--muted);font-size:13px;margin-top:6px">${esc(s.language_note || "")}</div></div>` : ""}
       </div>
     </details>`;
   }).join("");
