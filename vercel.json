@@ -9,6 +9,9 @@
     },
     "api/documents.js": {
       "maxDuration": 30
+    },
+    "api/pipeline.js": {
+      "maxDuration": 30
     }
   }
 }

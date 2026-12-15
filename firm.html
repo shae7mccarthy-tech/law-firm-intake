@@ -226,6 +226,7 @@
     <button class="tab" role="tab" data-view="diary" aria-selected="true">Diary</button>
     <button class="tab" role="tab" data-view="matters">Matters <span class="n" id="nMatters">0</span></button>
     <button class="tab" role="tab" data-view="inbox">Inbox <span class="n" id="nInbox">0</span></button>
+    <button class="tab" role="tab" data-view="pipeline">Pipeline</button>
     <button class="tab" role="tab" data-view="documents">Documents</button>
     <button class="tab" role="tab" data-view="simulate">Simulate</button>
     <button class="tab" role="tab" data-view="connections">Connections <span class="n" id="nConn">0</span></button>
@@ -251,6 +252,22 @@
   <section class="view" id="view-inbox" hidden>
     <div class="chips" id="inboxChips" style="margin-bottom:16px"></div>
     <div id="inbox"></div>
+  </section>
+
+  <section class="view" id="view-pipeline" hidden>
+    <p style="max-width:760px;margin:0 0 20px;color:var(--ink-2)">Most firms don't lose clients at the front door. They lose them afterwards: the call back that waits until tomorrow, and the client who says "I'll think about it" and never hears from the firm again. The follow-up agent works every enquiry until it ends in an instruction or a reason why not, and adds up what that's worth. Times here are simulated, so you can watch three weeks go by.</p>
+    <div id="plMain"><div class="empty">Loading…</div></div>
+    <div class="dc-rules card">
+      <span class="eyebrow">Always on</span>
+      <h3 style="margin-top:8px">What the follow-up agent can't do</h3>
+      <ul>
+        <li>Write its own words to a client. It sends two fixed check-ins at most, with no advice, prices, pressure or links, and each one makes it easy to say no.</li>
+        <li>Contact a client before the fee earner says they're "thinking about it", so a client who has already instructed never gets a chaser.</li>
+        <li>Email outside office hours, at weekends or on bank holidays, or send a client two emails on the same day.</li>
+        <li>Decide an outcome. Only a person marks a client instructed or lost. The one exception is "gone cold" after 14 days and two check-ins, and the fee earner is told.</li>
+        <li>Follow up escalated or referred enquiries. They never enter the pipeline.</li>
+      </ul>
+    </div>
   </section>
 
   <section class="view" id="view-documents" hidden>
@@ -965,5 +982,6 @@ loadFirm().then((data) => {
 });
 </script>
 <script src="/firm-documents.js"></script>
+<script src="/firm-pipeline.js"></script>
 </body>
 </html>

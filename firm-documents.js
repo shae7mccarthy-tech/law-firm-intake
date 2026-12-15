@@ -374,5 +374,18 @@
     }
   }
   document.querySelector('[data-view="documents"]')?.addEventListener("click", () => { init(); if (cat && st) render(); });
+  // For the follow-up agent (firm-pipeline.js): once a client instructs, start collecting
+  // their documents. Returns the new file.
+  window.FirmDocs = {
+    async openFor({ matter_id, contact, area }) {
+      await init();
+      if (!st || !contact?.email) return null;
+      const existing = st.files.find((f) => f.client.email === contact.email && f.area === area);
+      if (existing) return existing;
+      const f = await openFor({ matter_id, contact, area });
+      render();
+      return f;
+    },
+  };
   if (location.hash === "#documents") { showView("documents"); init(); }
 })();
