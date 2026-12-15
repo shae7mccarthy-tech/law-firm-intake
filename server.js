@@ -45,6 +45,8 @@ http
       "/index.html": () => [fs.readFileSync(path.join(root, "index.html")), "text/html"],
       "/firm": () => [fs.readFileSync(path.join(root, "firm.html")), "text/html"],
       "/firm.html": () => [fs.readFileSync(path.join(root, "firm.html")), "text/html"],
+      "/phone": () => [fs.readFileSync(path.join(root, "phone.html")), "text/html"],
+      "/phone.html": () => [fs.readFileSync(path.join(root, "phone.html")), "text/html"],
       "/firm-shared.js": () => [fs.readFileSync(path.join(root, "firm-shared.js")), "text/javascript"],
       "/firm-documents.js": () => [fs.readFileSync(path.join(root, "firm-documents.js")), "text/javascript"],
     };

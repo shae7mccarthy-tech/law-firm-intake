@@ -86,6 +86,22 @@ With the default settings, every prompt is word for word what it was before sett
 
 In the demo, settings are saved in the visitor's browser and sent with each request, like the diary. Because of that, emails built from customised settings are always simulated, never sent, so nobody can use the demo to email arbitrary text (set `SEND_WITH_CUSTOM_SETTINGS=1` to override in a private deployment). A real deployment would store settings per firm behind a staff login.
 
+## Phone and out-of-hours cover
+
+[`/phone.html`](phone.html) shows what happens when nobody can answer: in the evening, at the weekend, or when every line is busy. None of the 54 South Wales firms we audited offers this.
+
+1. **Missed call, instant text back.** The caller gets a text straight away (fixed wording, no links) inviting them to reply with what they need, and telling them to call 999 if anyone is in danger.
+2. **Intake by text.** Their reply goes through the same triage as a web enquiry. The follow-up questions are sent one at a time by text, then the fee-earner note is written and the agent acts as usual. Clients with no email address get the agent's messages by text, using the same templates and the same guardrails (no free text, three-message cap, "not legal advice" footer).
+3. **Out-of-hours mode.** Office hours are Monday to Friday, 9am to 5:30pm, closed on bank holidays (`lib/hours.js`). Out of hours, code (not the model) changes three things:
+   - the acknowledgement says the office is closed and exactly when it reopens, so nothing promises "today" at midnight, and anything urgent also gets the 999 line
+   - an emergency texts the on-call solicitor as well as emailing the practice manager, because nobody reads email at 2am
+   - staff alerts and escalations are marked "out of hours"
+4. **The 9am briefing.** One summary of everything that came in overnight, with what needs someone first thing at the top. It's built from the matter register in code, not written by AI, so it only reports what was recorded.
+
+The page lets you choose when the call happens (tonight at 9:47pm, 2:14am, Saturday morning, or now), so the out-of-hours flow can be shown during the day. "Run the night" sends six contacts through between 5:50pm and 6:40am, including an emergency at 2:14am and a possible conflict. An ordinary web enquiry in office hours gets exactly the same prompt as before, so the eval results still apply.
+
+Calls and texts are simulated: there's no telephony account. A real deployment would connect the firm's phone line (e.g. Twilio or its VoIP provider) to the `missed_call` action and send texts through the same provider, and the on-call rota and office hours would be firm settings.
+
 ## The document chasing agent
 
 Once the firm agrees to act, someone has to collect ID, proof of address, the signed client care letter and whatever else the matter needs, then chase it, often for weeks. The **Documents** tab in the back office runs a second agent that does this (`lib/documents.js`, `api/documents.js`):
@@ -153,7 +169,7 @@ Both score the outcome (booked, escalated, referred or awaiting callback), wheth
 
 The rule-based agent misses the complaint about the firm and the "call me back, it's urgent" enquiry, which need judgement. The conflict logic and guardrails are deterministic code, so even a simple planner can't get the safety-critical parts wrong. Full results: [`evals/agent-results-model.md`](evals/agent-results-model.md), [`evals/agent-results-e2e.md`](evals/agent-results-e2e.md) and [`evals/agent-results-mock.md`](evals/agent-results-mock.md).
 
-`npm test` runs 19 guardrail tests offline. In each one, a scripted "model" deliberately tries to break a rule, and the test checks that the code stops it. They cover:
+`npm test` runs the guardrail tests offline (including 11 for out-of-hours cover and texting). In each one, a scripted "model" deliberately tries to break a rule, and the test checks that the code stops it. They cover:
 
 - booking before the conflict check, or through a conflict
 - writing free text to the client

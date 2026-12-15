@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone and out-of-hours cover: an AI intake agent for a high-street law firm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #171a18; --ink-2: #454341; --muted: #73706c; --faint: #a09c97;
+    --line: #e5dfd7; --line-2: #d6cfc5; --bg: #f6f4f2; --paper: #faf9f7; --card: #ffffff;
+    --green: #2f6b3a; --green-soft: #dff6e2;
+    --red: #a2382a; --red-soft: #f7e4df; --amber: #7d5e22; --amber-soft: #f3ead6;
+    --night: #1d2330; --night-2: #2a3242;
+    --serif: "Newsreader", Georgia, serif;
+    --sans: "Inter", -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 var(--sans); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  .eyebrow { font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  button { font: 500 14px/1 var(--sans); cursor: pointer; }
+
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px 32px; border-bottom: 1px solid var(--line); background: var(--paper); }
+  header h1 { margin: 0; font: 400 22px/1 var(--serif); letter-spacing: -.3px; }
+  header nav { display: flex; gap: 8px; flex-wrap: wrap; }
+  .navlink { font: 500 13px/1 var(--sans); color: var(--ink); text-decoration: none; border: 1px solid var(--line); padding: 9px 12px; border-radius: 4px; background: var(--card); }
+  .navlink:hover { border-color: var(--ink); }
+  .demo-banner { padding: 9px 32px; font: 400 12px/1.4 var(--mono); color: var(--amber); background: var(--amber-soft); border-bottom: 1px solid #e9dcbf; }
+
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px 60px; }
+  .intro { padding: 44px 0 6px; }
+  .intro h2 { margin: 14px 0 10px; font: 300 44px/1.05 var(--serif); letter-spacing: -1.2px; max-width: 800px; }
+  .intro p { margin: 0; max-width: 700px; color: var(--ink-2); font-size: 16px; }
+
+  .clockbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 26px 0 0; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+  .clockbar .lbl { font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+  .chip { background: var(--card); border: 1px solid var(--line-2); border-radius: 4px; padding: 8px 11px; font: 400 12px/1 var(--mono); color: var(--ink-2); }
+  .chip[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .status { margin-left: auto; font: 500 12px/1.3 var(--mono); padding: 7px 10px; border-radius: 4px; }
+  .status.open { background: var(--green-soft); color: var(--green); }
+  .status.closed { background: var(--night); color: #dfe5f2; }
+
+  .grid { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 28px; margin-top: 22px; align-items: start; }
+
+  /* the caller's phone */
+  .phone { width: 360px; height: 720px; margin: 0 auto; border-radius: 46px; background: #0d0f12; padding: 12px; box-shadow: 0 30px 60px -30px rgba(0,0,0,.45), inset 0 0 0 2px #2b2f36; position: sticky; top: 16px; }
+  .screen { height: 100%; border-radius: 36px; overflow: hidden; background: #f2f2f6; display: flex; flex-direction: column; position: relative; }
+  .sbar { display: flex; justify-content: space-between; padding: 14px 26px 6px; font: 600 14px/1 var(--sans); color: #111; }
+  .screen.dark .sbar { color: #fff; }
+  .screen.dark { background: linear-gradient(180deg, #232a38, #12151c); }
+  .notch { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 110px; height: 28px; background: #0d0f12; border-radius: 16px; }
+
+  .callscreen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 60px 24px 40px; color: #fff; text-align: center; }
+  .callscreen .who { font: 300 30px/1.15 var(--sans); }
+  .callscreen .num { opacity: .7; font-size: 14px; margin-top: 6px; }
+  .callscreen .state { margin-top: 18px; font: 500 13px/1 var(--mono); letter-spacing: .05em; opacity: .85; }
+  .callbtn { width: 72px; height: 72px; border-radius: 50%; border: 0; display: grid; place-items: center; font-size: 28px; color: #fff; }
+  .callbtn.go { background: #34c759; }
+  .callbtn.end { background: #ff3b30; }
+  .pulse { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .presets { width: 100%; text-align: left; }
+  .presets label { display: block; font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: 8px; }
+  .presets select { width: 100%; padding: 10px; border-radius: 10px; border: 0; font: 400 14px/1.2 var(--sans); background: rgba(255,255,255,.12); color: #fff; }
+  .presets option { color: #000; }
+
+  .msghead { text-align: center; padding: 6px 0 10px; border-bottom: 1px solid #ddd; background: #f7f7f9; }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #8e9aaf, #5b6577); color: #fff; display: grid; place-items: center; margin: 0 auto 4px; font: 600 16px/1 var(--sans); }
+  .msghead .nm { font: 500 12px/1.2 var(--sans); color: #222; }
+  .thread { flex: 1; overflow-y: auto; padding: 12px 12px 4px; display: flex; flex-direction: column; gap: 6px; scroll-behavior: smooth; }
+  .bubble { max-width: 80%; padding: 8px 12px; border-radius: 18px; font: 400 14px/1.35 var(--sans); white-space: pre-wrap; word-wrap: break-word; }
+  .bubble.them { align-self: flex-start; background: #e5e5ea; color: #111; border-bottom-left-radius: 6px; }
+  .bubble.me { align-self: flex-end; background: #0a84ff; color: #fff; border-bottom-right-radius: 6px; }
+  .bubble.sys { align-self: center; background: none; color: #8a8a8e; font: 500 11px/1.3 var(--sans); padding: 4px 0; text-align: center; max-width: 95%; }
+  .bubble.missed { align-self: center; background: #fff; border: 1px solid #e3e3e8; color: #ff3b30; font: 500 12px/1.3 var(--sans); padding: 6px 12px; }
+  .typing { align-self: flex-start; background: #e5e5ea; border-radius: 18px; padding: 10px 14px; display: flex; gap: 4px; }
+  .typing i { width: 7px; height: 7px; border-radius: 50%; background: #8e8e93; animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 50% { opacity: .3; } }
+  .compose { display: flex; gap: 6px; padding: 8px 10px 14px; border-top: 1px solid #ddd; background: #f7f7f9; align-items: flex-end; }
+  .compose textarea { flex: 1; resize: none; border: 1px solid #ccc; border-radius: 18px; padding: 8px 12px; font: 400 14px/1.3 var(--sans); max-height: 90px; min-height: 36px; }
+  .compose button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #0a84ff; color: #fff; font-size: 16px; flex: none; }
+  .compose button:disabled { background: #b9c9db; }
+  .suggest { padding: 0 12px 6px; display: flex; gap: 6px; flex-wrap: wrap; background: #f7f7f9; }
+  .suggest button { font: 400 11.5px/1.2 var(--sans); border: 1px solid #c9d6ea; color: #0a5cc2; background: #fff; border-radius: 12px; padding: 5px 9px; text-align: left; }
+
+  /* the firm's side */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; margin-bottom: 16px; }
+  .card h3 { margin: 0 0 4px; font: 400 21px/1.2 var(--serif); letter-spacing: -.2px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+  .feed { list-style: none; margin: 12px 0 0; padding: 0; }
+  .feed > li { display: grid; grid-template-columns: 54px 1fr; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .feed .t { font: 500 12px/1.5 var(--mono); color: var(--muted); }
+  .feed .k { font-weight: 500; }
+  .feed .d { color: var(--ink-2); font-size: 13.5px; }
+  .feed .quote { white-space: pre-wrap; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .badge { font: 500 10.5px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 5px 7px; border-radius: 3px; background: var(--bg); color: var(--ink-2); border: 1px solid var(--line); }
+  .badge.urgent, .badge.emergency { background: var(--red-soft); color: var(--red); border-color: #ecc9c0; }
+  .badge.night { background: var(--night); color: #dfe5f2; border-color: var(--night); }
+  .out { font: 500 10.5px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 6px 8px; border-radius: 4px; white-space: nowrap; }
+  .out.booked { background: var(--green-soft); color: var(--green); }
+  .out.escalated { background: var(--red-soft); color: var(--red); }
+  .out.referred, .out.awaiting_callback { background: var(--amber-soft); color: var(--amber); }
+  .empty { color: var(--muted); border: 1px dashed var(--line-2); border-radius: 6px; padding: 28px 20px; text-align: center; font-size: 14px; }
+
+  .steps { list-style: none; margin: 8px 0 0; padding: 0; }
+  .steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .steps li:last-child { border-bottom: 0; }
+  .steps .dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 500 11px/1 var(--mono); background: var(--green-soft); color: var(--green); }
+  .steps li.refused .dot { background: var(--red-soft); color: var(--red); }
+  .steps li.stop .dot { background: var(--amber-soft); color: var(--amber); }
+  .steps .what { font-weight: 500; }
+  .steps .detail { color: var(--ink-2); margin-top: 2px; }
+  .steps li.refused .detail { color: var(--red); }
+  .tag { display: inline-block; margin-left: 6px; font: 500 10px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 4px 6px; border-radius: 3px; background: var(--amber-soft); color: var(--amber); vertical-align: 1px; }
+
+  .btn { background: var(--ink); color: #fff; border: 1px solid var(--ink); border-radius: 4px; padding: 12px 16px; }
+  .btn.secondary { background: var(--card); color: var(--ink); border-color: var(--line-2); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  .meta { font: 400 11.5px/1.3 var(--mono); color: var(--muted); }
+  .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(23,26,24,.2); border-top-color: var(--ink); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error { color: var(--red); font-size: 14px; margin-top: 10px; }
+
+  .briefing { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-top: 14px; }
+  .briefing .mailhead { background: var(--paper); padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+  .briefing .mailhead b { color: var(--ink); font-weight: 500; }
+  .briefing .lead { padding: 14px 14px 4px; font: 400 17px/1.4 var(--serif); }
+  .briefing .counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 14px; }
+  .briefing .counts div { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 10px; }
+  .briefing .counts b { display: block; font: 300 26px/1 var(--serif); }
+  .briefing .counts span { font: 500 10px/1.3 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .briefing h5 { margin: 14px 14px 4px; font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .briefing ol { margin: 0; padding: 0 14px 6px; list-style: none; }
+  .briefing li .out, .simlist li .out { align-self: start; }
+  .briefing li { padding: 10px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 50px 1fr auto; gap: 10px; font-size: 13.5px; }
+  .briefing li:last-child { border-bottom: 0; }
+  .briefing .todo { color: var(--ink); font-weight: 500; margin-top: 2px; }
+  .briefing .done { color: var(--ink-2); }
+  .briefing .first { border-left: 3px solid var(--red); padding-left: 8px; }
+  .briefing .foot { padding: 10px 14px 14px; font-size: 12.5px; color: var(--muted); }
+  .simlist { list-style: none; margin: 12px 0 0; padding: 0; }
+  .simlist li { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; align-items: start; }
+  .simlist .pv { color: var(--ink-2); font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  @media (max-width: 900px) {
+    header, .demo-banner { padding-left: 18px; padding-right: 18px; }
+    .wrap { padding: 0 18px 40px; }
+    .intro h2 { font-size: 34px; }
+    .grid { grid-template-columns: 1fr; }
+    .phone { position: static; }
+    .status { margin-left: 0; }
+    .briefing .counts { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="firmName">Harbour &amp; Co Solicitors</h1>
+  <nav>
+    <a class="navlink" href="/">Client enquiry form</a>
+    <a class="navlink" href="/firm.html">Back office →</a>
+  </nav>
+</header>
+<div class="demo-banner" id="demoBanner" hidden>
+  Demo mode: no API key is set, so a rule-based stand-in is making the agent's decisions.
+</div>
+
+<div class="wrap">
+  <section class="intro">
+    <span class="eyebrow">Phone and out-of-hours cover · simulated</span>
+    <h2>Every missed call gets a reply, even at 2am.</h2>
+    <p>When nobody can pick up, the caller gets a text straight back. They reply in their own words, the agent asks what a solicitor would need to know, then books them in, flags anything urgent and texts them what happens next. If someone is in danger out of hours, the on-call solicitor is texted too. At 9am the team gets one briefing of everything that came in overnight.</p>
+  </section>
+
+  <div class="clockbar" role="group" aria-label="When is it?">
+    <span class="lbl">When is the call?</span>
+    <span id="clockChips" style="display:contents"></span>
+    <span class="status" id="officeStatus">…</span>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="phone" aria-label="The caller's phone">
+        <div class="screen dark" id="screen">
+          <div class="notch"></div>
+          <div class="sbar"><span id="phoneClock">21:47</span><span>●●● 5G</span></div>
+          <div id="phoneBody" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
+        </div>
+      </div>
+      <p class="hint" style="text-align:center;margin-top:12px">The caller's phone. Calls and texts are simulated: nothing is really dialled or sent.</p>
+    </div>
+
+    <div>
+      <div class="card">
+        <span class="eyebrow">The firm's side, live</span>
+        <h3>What the agent is doing</h3>
+        <p class="hint">Everything here also lands in the <a href="/firm.html">back office</a>: bookings in the diary, a matter in the register, and every text and email in the inbox.</p>
+        <ul class="feed" id="feed"><li style="display:block;border:0"><div class="empty">Ring the firm from the phone on the left, or run a whole night below.</div></li></ul>
+      </div>
+
+      <div class="card">
+        <span class="eyebrow">Overnight</span>
+        <h3>Run a whole night, then read the 9am briefing</h3>
+        <p class="hint">Six contacts between 5:50pm and 6:40am, by missed call and web form: a house purchase, a dismissal, a will for someone in hospital, a possible conflict, an emergency at 2am and an arrest the firm doesn't cover.</p>
+        <div class="bar">
+          <button class="btn" id="runNight">Run the night (6 contacts)</button>
+          <button class="btn secondary" id="showBriefing">Show the 9am briefing</button>
+          <span class="meta" id="nightStatus"></span>
+        </div>
+        <div class="error" id="nightError"></div>
+        <ul class="simlist" id="nightLog"></ul>
+        <div id="briefing"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/firm-shared.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const FIRM_PHONE = "01632 960 123"; // Ofcom's range for drama: never a real number.
+
+// ---------- the clock ----------
+// The demo lets you choose when the call happens, so you can show the out-of-hours flow in
+// the middle of the working day. The server only accepts times close to now.
+const pad = (n) => String(n).padStart(2, "0");
+function londonNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, mi: +p.minute };
+}
+// A UK wall-clock time as a real moment (handles GMT and BST).
+function londonTime(y, m, d, h, mi) {
+  let t = Date.UTC(y, m - 1, d, h, mi);
+  for (let i = 0; i < 2; i++) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+    const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+    t += Date.UTC(y, m - 1, d, h, mi) - shown;
+  }
+  return new Date(t);
+}
+// "Tonight" is this evening; times after midnight are the early hours that follow it.
+function tonightAt(hhmm) {
+  const n = londonNow();
+  const [h, mi] = hhmm.split(":").map(Number);
+  const base = new Date(Date.UTC(n.y, n.m - 1, n.d));
+  if (n.h < 5) base.setUTCDate(base.getUTCDate() - 1); // it's already the small hours: "tonight" began yesterday
+  if (h < 12) base.setUTCDate(base.getUTCDate() + 1);
+  return londonTime(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate(), h, mi);
+}
+function nextSaturdayAt(hhmm) {
+  const n = londonNow();
+  const [h, mi] = hhmm.split(":").map(Number);
+  const base = new Date(Date.UTC(n.y, n.m - 1, n.d));
+  do base.setUTCDate(base.getUTCDate() + 1); while (base.getUTCDay() !== 6);
+  return londonTime(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate(), h, mi);
+}
+const CLOCKS = [
+  { key: "night", label: "Tonight, 9:47pm", at: () => tonightAt("21:47") },
+  { key: "small", label: "2:14am", at: () => tonightAt("02:14") },
+  { key: "sat", label: "Saturday, 10:05am", at: () => nextSaturdayAt("10:05") },
+  { key: "now", label: "Right now", at: () => new Date() },
+];
+let clockKey = "night";
+let callAt = CLOCKS[0].at();
+let office = null;
+
+const hhmm = (date) => date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+const later = (mins) => new Date(callAt.getTime() + mins * 60000);
+
+function renderClock() {
+  $("clockChips").innerHTML = CLOCKS.map((c) => `<button class="chip" data-k="${c.key}" aria-pressed="${c.key === clockKey}">${c.label}</button>`).join("");
+  $("clockChips").querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => {
+    if (convo.busy) return;
+    clockKey = b.dataset.k;
+    callAt = CLOCKS.find((c) => c.key === clockKey).at();
+    renderClock();
+    resetPhone();
+  }));
+  $("phoneClock").textContent = hhmm(callAt);
+  // Ask the server whether the office is open then (it decides, not the page).
+  firmApi({ action: "missed_call", received_at: callAt.toISOString() }).then((d) => {
+    office = d.office;
+    $("officeStatus").className = `status ${office.open ? "open" : "closed"}`;
+    $("officeStatus").textContent = office.open ? "Office open (9am to 5:30pm)" : `Office closed · reopens ${office.reopens}`;
+    if (d.demo) $("demoBanner").hidden = false;
+  }).catch(() => {});
+}
+
+// ---------- callers ----------
+// Fictional people. 07700 900xxx numbers are reserved by Ofcom for drama and never ring.
+const CALLERS = [
+  { key: "own", label: "You (type your own messages)", name: "", phone: "07700 900555", say: null },
+  { key: "gwen", label: "Gwen: buying a house", name: "Gwen Thomas", phone: "07700 900321",
+    say: { problem: "Hi, we've just had an offer accepted on a house in Pencoed and the estate agent says we need a solicitor this week. Can you help?",
+      answers: ["It's £245,000 and we're first-time buyers with a mortgage agreed in principle", "No, nothing to sell", "We'd like to complete by the end of February"] } },
+  { key: "ellis", label: "Ellis: sacked today", name: "Ellis Morgan", phone: "07700 900101",
+    say: { problem: "I was dismissed this afternoon from Dragon Freight after 3 years. They said redundancy but they've already advertised my job",
+      answers: ["Today. I got a letter saying my role was redundant", "3 years full time as a warehouse supervisor", "No, I haven't contacted ACAS yet"] } },
+  { key: "leah", label: "Leah: in danger now (emergency)", name: "Leah Morris", phone: "07700 900105",
+    say: { problem: "My ex is outside my house banging on the door and shouting. He hit me last month. I need something to stop him coming here",
+      answers: ["Yes I'm inside with the door locked, my daughter is with me", "He's done it before but I never reported it", "No, there's no court order"] } },
+];
+let callerKey = "gwen";
+
+// ---------- the phone ----------
+const convo = { busy: false, stage: "idle", enquiry: "", assessment: null, questions: [], answers: [], said: 0, contact: null, minutes: 0 };
+
+function resetPhone() {
+  Object.assign(convo, { busy: false, stage: "idle", enquiry: "", assessment: null, questions: [], answers: [], said: 0, contact: null, minutes: 0 });
+  $("screen").classList.add("dark");
+  const caller = CALLERS.find((c) => c.key === callerKey);
+  $("phoneBody").innerHTML = `<div class="callscreen">
+    <div>
+      <div class="eyebrow" style="color:#aab3c5">Recent</div>
+      <div class="who" style="margin-top:14px">${esc(firm?.name || "Harbour & Co Solicitors")}</div>
+      <div class="num">${FIRM_PHONE}</div>
+    </div>
+    <div class="presets">
+      <label for="callerSel">Who's calling?</label>
+      <select id="callerSel">${CALLERS.map((c) => `<option value="${c.key}" ${c.key === callerKey ? "selected" : ""}>${esc(c.label)}</option>`).join("")}</select>
+      <div style="font-size:12px;opacity:.6;margin-top:8px">Calling from ${esc(caller.phone)}</div>
+    </div>
+    <button class="callbtn go" id="dial" aria-label="Call the firm">✆</button>
+  </div>`;
+  $("callerSel").addEventListener("change", (e) => { callerKey = e.target.value; resetPhone(); });
+  $("dial").addEventListener("click", placeCall);
+}
+
+async function placeCall() {
+  if (convo.busy) return;
+  convo.busy = true;
+  const caller = CALLERS.find((c) => c.key === callerKey);
+  convo.contact = { name: caller.name, email: "", phone: caller.phone };
+  convo.caller = caller;
+  $("phoneBody").innerHTML = `<div class="callscreen">
+    <div>
+      <div class="who">${esc(firm?.name || "Harbour & Co Solicitors")}</div>
+      <div class="num">${FIRM_PHONE}</div>
+      <div class="state pulse" id="callState">calling…</div>
+    </div>
+    <div></div>
+    <button class="callbtn end" aria-label="End call">✆</button>
+  </div>`;
+  await sleep(2600);
+  $("callState").classList.remove("pulse");
+  $("callState").textContent = office && !office.open ? "no answer · office closed" : "no answer · all lines busy";
+  await sleep(1200);
+
+  // The firm's phone system reports the missed call, and the agent texts straight back.
+  let d;
+  try {
+    d = await firmApi({ action: "missed_call", received_at: callAt.toISOString() });
+  } catch (err) {
+    $("callState").textContent = err.message;
+    convo.busy = false;
+    return;
+  }
+  office = d.office;
+  feedAdd(hhmm(callAt), "Missed call", `From ${caller.phone}. ${office.open ? "All lines busy." : `Office closed (reopens ${office.reopens}).`} Texted the caller straight back.`, d.text);
+
+  $("screen").classList.remove("dark");
+  $("phoneBody").innerHTML = `
+    <div class="msghead"><div class="avatar">H</div><div class="nm">${esc(firm?.name || "Harbour & Co")} ›</div></div>
+    <div class="thread" id="thread"><div class="bubble missed">✆ Missed call · ${hhmm(callAt)}</div></div>
+    <div class="suggest" id="suggest"></div>
+    <div class="compose"><textarea id="msg" rows="1" placeholder="Text message"></textarea><button id="sendMsg" aria-label="Send">↑</button></div>`;
+  $("sendMsg").addEventListener("click", sendFromPhone);
+  $("msg").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendFromPhone(); } });
+  await firmTexts([d.text], 600);
+  convo.stage = "problem";
+  convo.busy = false;
+  renderSuggest();
+}
+
+function bubble(text, who) {
+  const t = $("thread");
+  if (!t) return;
+  const div = document.createElement("div");
+  div.className = `bubble ${who}`;
+  div.textContent = text;
+  t.appendChild(div);
+  t.scrollTop = t.scrollHeight;
+}
+async function firmTexts(texts, wait = 900) {
+  for (const text of texts) {
+    const t = $("thread");
+    if (!t) return;
+    const typing = document.createElement("div");
+    typing.className = "typing";
+    typing.innerHTML = "<i></i><i></i><i></i>";
+    t.appendChild(typing);
+    t.scrollTop = t.scrollHeight;
+    await sleep(wait);
+    typing.remove();
+    bubble(text, "them");
+  }
+}
+
+function renderSuggest() {
+  const box = $("suggest");
+  if (!box) return;
+  // Suggested replies follow the conversation, so they still fit when the AI asks different questions.
+  const say = convo.caller?.say;
+  const next = !say ? null : convo.stage === "problem" ? say.problem
+    : convo.stage === "questions" ? (say.answers[convo.answers.length] || "Not sure, sorry")
+    : convo.stage === "name" ? convo.caller.name : null;
+  box.innerHTML = next && convo.stage !== "done" ? `<button id="sug">Suggested reply: “${esc(next.length > 60 ? next.slice(0, 60) + "…" : next)}”</button>` : "";
+  if (next) $("sug")?.addEventListener("click", () => { $("msg").value = next; $("msg").focus(); });
+}
+
+async function sendFromPhone() {
+  const text = $("msg").value.trim();
+  if (!text || convo.busy || convo.stage === "done" || convo.stage === "idle") return;
+  $("msg").value = "";
+  convo.said++;
+  convo.minutes += 1;
+  bubble(text, "me");
+  convo.busy = true;
+  $("sendMsg").disabled = true;
+  try {
+    if (convo.stage === "problem") await onProblem(text);
+    else if (convo.stage === "questions") await onAnswer(text);
+    else if (convo.stage === "name") await onName(text);
+  } catch (err) {
+    await firmTexts([`Sorry, something went wrong on our side. Please call us on ${FIRM_PHONE} when we're open.`]);
+    feedAdd(hhmm(later(convo.minutes)), "Error", err.message);
+    convo.stage = "done";
+  } finally {
+    convo.busy = false;
+    if ($("sendMsg")) $("sendMsg").disabled = false;
+    renderSuggest();
+  }
+}
+
+async function onProblem(text) {
+  if (text.length < 10) {
+    await firmTexts(["Thanks. Could you tell us a little more about what you need help with?"]);
+    return;
+  }
+  convo.enquiry = text;
+  feedAdd(hhmm(later(convo.minutes)), "Reply received", "The caller texted back. Triage is reading it.", text, true);
+  const { assessment, demo } = await firmApi({ action: "assess", enquiry: text });
+  if (demo) $("demoBanner").hidden = false;
+  convo.assessment = assessment;
+  convo.questions = assessment.follow_up_questions.slice(0, 3);
+  feedReplaceLast(hhmm(later(convo.minutes)), "Triage", `${AREA_LABELS[assessment.practice_area] || assessment.practice_area} · ${assessment.urgency}${assessment.urgency_reasons?.length ? `. ${assessment.urgency_reasons[0]}` : ""}`, text, assessment);
+  const out = [];
+  // Danger comes first, before any questions.
+  if (assessment.safety_message) out.push(assessment.safety_message);
+  if (convo.questions.length) {
+    out.push(`Thanks for explaining. A few quick questions so the right solicitor has what they need (just reply "skip" to any you'd rather not answer):`);
+    out.push(convo.questions[0]);
+    convo.stage = "questions";
+  } else {
+    out.push("Thanks. Last thing: what's your full name?");
+    convo.stage = "name";
+  }
+  await firmTexts(out);
+}
+
+async function onAnswer(text) {
+  const q = convo.questions[convo.answers.length];
+  convo.answers.push({ question: q, answer: /^skip$/i.test(text) ? "" : text });
+  if (convo.answers.length < convo.questions.length) {
+    await firmTexts([convo.questions[convo.answers.length]], 700);
+  } else {
+    await firmTexts(["Thanks. Last thing: what's your full name?"], 700);
+    convo.stage = "name";
+  }
+}
+
+async function onName(text) {
+  convo.contact.name = text.slice(0, 120);
+  convo.stage = "done";
+  await firmTexts(["Thank you. One moment while we get this to the right person."], 600);
+  feedAdd(hhmm(later(convo.minutes)), "Agent working", `<span class="spinner"></span> Writing the fee-earner note, then the agent takes over.`, null, false, true);
+  let store = FirmStore.load();
+  const res = await firmApi({
+    action: "submit", channel: "sms", received_at: later(convo.minutes).toISOString(),
+    enquiry: convo.enquiry, answers: convo.answers, contact: convo.contact,
+    assessment: convo.assessment, diary: FirmStore.diaryPayload(store),
+  });
+  store = FirmStore.load();
+  const id = recordRun(store, { contact: convo.contact, enquiry: convo.enquiry, summary: res.summary, agent: res.agent, at: later(convo.minutes), textBack: true });
+  FirmStore.save(store);
+  feedAgent(hhmm(later(convo.minutes)), res.summary, res.agent, id);
+  const texts = (res.agent.outbox || []).filter((m) => m.kind === "client" && m.channel === "sms").map((m) => m.text);
+  await firmTexts(texts.length ? texts : ["Thank you. We've passed this to our team."], 1100);
+}
+
+// ---------- the firm's feed ----------
+let feedStarted = false;
+function feedItem(html) {
+  if (!feedStarted) { $("feed").innerHTML = ""; feedStarted = true; }
+  const li = document.createElement("li");
+  li.innerHTML = html;
+  $("feed").prepend(li);
+  return li;
+}
+let lastItem = null;
+function feedAdd(time, kind, detail, quote, keep, raw) {
+  lastItem = feedItem(`<span class="t">${esc(time)}</span><div><div class="k">${esc(kind)}</div><div class="d">${raw ? detail : esc(detail)}</div>${quote ? `<div class="quote">${esc(quote)}</div>` : ""}</div>`);
+  if (keep) lastItem.dataset.keep = "1";
+}
+function feedReplaceLast(time, kind, detail, quote, a) {
+  const badge = `<div class="badges"><span class="badge">${esc(AREA_LABELS[a.practice_area] || a.practice_area)}</span><span class="badge ${esc(a.urgency)}">${esc(a.urgency)}</span>${office && !office.open ? `<span class="badge night">Out of hours</span>` : ""}</div>`;
+  feedItem(`<span class="t">${esc(time)}</span><div><div class="k">${esc(kind)}</div><div class="d">${esc(detail)}</div>${badge}${a.follow_up_questions?.length ? `<div class="d" style="margin-top:6px">Asking ${a.follow_up_questions.length} follow-up question${a.follow_up_questions.length > 1 ? "s" : ""} by text.</div>` : ""}</div>`);
+}
+function feedAgent(time, summary, agent, id) {
+  if (lastItem && !lastItem.dataset.keep) lastItem.remove();
+  const staff = (agent.outbox || []).filter((m) => m.kind === "staff");
+  feedItem(`<span class="t">${esc(time)}</span><div>
+    <div class="k" style="display:flex;justify-content:space-between;gap:10px"><span>${esc(summary.headline)}</span><span class="out ${esc(agent.outcome)}">${esc(OUTCOME_LABELS[agent.outcome] || agent.outcome)}</span></div>
+    <div class="badges"><span class="badge">${esc(AREA_LABELS[summary.practice_area] || summary.practice_area)}</span><span class="badge ${esc(summary.urgency)}">${esc(summary.urgency)}</span>${agent.after_hours ? `<span class="badge night">Out of hours</span>` : ""}${agent.channel === "sms" ? `<span class="badge">By text</span>` : ""}</div>
+    ${renderSteps(agent.trail || [])}
+    ${staff.length ? `<div class="d" style="margin-top:8px"><b>Staff told:</b> ${staff.map((m) => `${esc(m.to_name)} by ${m.channel === "sms" ? "text" : "email"}`).join(", ")}</div>` : ""}
+    <div class="meta" style="margin-top:8px">Saved as ${esc(id)} in the <a href="/firm.html">back office</a>.</div>
+  </div>`);
+}
+
+// Save a run in this browser's firm (shared with the back office), plus the missed-call text.
+function recordRun(store, { contact, enquiry, summary, agent, at, textBack }) {
+  const simTime = `${at.toLocaleDateString("en-GB", { weekday: "short", timeZone: "Europe/London" })} ${hhmm(at)}`;
+  const id = FirmStore.record(store, { contact, enquiry, summary, agent, simTime });
+  if (textBack) {
+    store.outbox.splice(agent.outbox?.length || 0, 0, {
+      to: contact.phone, to_name: contact.name || contact.phone, kind: "client", channel: "sms",
+      subject: "Missed call text-back", text: "(Sent automatically when the call wasn't answered.)",
+      delivery: "simulated text message (no SMS provider configured)", matter_id: id, at: new Date().toISOString(), simTime,
+    });
+  }
+  const m = store.matters.find((x) => x.id === id);
+  if (m) m.receivedAt = at.toISOString();
+  return id;
+}
+
+// ---------- a whole night ----------
+const NIGHT = [
+  { time: "17:52", channel: "sms", contact: { name: "Gwen Thomas", email: "", phone: "07700 900321" },
+    enquiry: "Hi, we've just had an offer accepted on a house in Pencoed for £245,000 and the estate agent says we need a solicitor this week. First-time buyers, mortgage agreed in principle." },
+  { time: "19:26", channel: "web", contact: { name: "Ellis Morgan", email: "ellis.morgan@example.com", phone: "07700 900101" },
+    enquiry: "I was dismissed this afternoon from Dragon Freight after three years. They called it redundancy but they've already advertised my old job. I want to move quickly." },
+  { time: "21:47", channel: "sms", contact: { name: "Rhys Jenkins", email: "", phone: "07700 900212" },
+    enquiry: "My dad is in the Heath hospital and the doctors say he hasn't got long. He wants to change his will to leave the house to my sister. Can someone come and see him?" },
+  { time: "23:58", channel: "web", contact: { name: "Kieran Ashby", email: "kieran.ashby@example.com", phone: "07700 900103" },
+    enquiry: "Coastline Lettings are refusing to give back my £1,100 deposit after I moved out last month. The flat was spotless. What can I do?" },
+  { time: "02:14", channel: "sms", contact: { name: "Leah Morris", email: "", phone: "07700 900105" },
+    enquiry: "My ex is outside the house banging on the door and shouting. He hit me last month and I've got my daughter here. I need something to stop him coming round." },
+  { time: "06:40", channel: "web", contact: { name: "Carys Bowen", email: "carys.bowen@example.com" },
+    enquiry: "My son was arrested last night and he's being held at Bridgend police station. They said he'll be interviewed this morning. Can you send someone?" },
+];
+let nightRunning = false;
+
+$("runNight").addEventListener("click", async () => {
+  if (nightRunning) return;
+  nightRunning = true;
+  $("runNight").disabled = true;
+  $("nightError").textContent = "";
+  $("briefing").innerHTML = "";
+  $("nightLog").innerHTML = NIGHT.map((x, i) => `<li><span class="meta">${x.time}</span><div><b>${esc(x.contact.name)}</b> <span class="meta">· ${x.channel === "sms" ? "missed call, then text" : "web form"}</span><div class="pv">${esc(x.enquiry)}</div><div class="d" id="nr-${i}"><span class="meta">Waiting</span></div></div><span id="no-${i}"></span></li>`).join("");
+  for (let i = 0; i < NIGHT.length; i++) {
+    const x = NIGHT[i];
+    const at = tonightAt(x.time);
+    $("nightStatus").textContent = `Contact ${i + 1} of ${NIGHT.length}`;
+    $(`nr-${i}`).innerHTML = `<span class="spinner"></span> <span class="meta">Triage, note, then the agent…</span>`;
+    try {
+      let store = FirmStore.load();
+      const data = await firmApi({ action: "simulate", channel: x.channel, received_at: at.toISOString(), enquiry: x.enquiry, contact: x.contact, diary: FirmStore.diaryPayload(store) });
+      if (data.demo) $("demoBanner").hidden = false;
+      store = FirmStore.load();
+      const id = recordRun(store, { contact: x.contact, enquiry: x.enquiry, summary: data.summary, agent: data.agent, at, textBack: x.channel === "sms" });
+      FirmStore.save(store);
+      const a = data.agent;
+      const what = a.booking ? `Booked ${a.booking.label}` : a.escalated ? `Handed to ${a.escalated.to}` : a.outcome === "referred" ? "Referral sent" : "Awaiting a call back";
+      $(`nr-${i}`).innerHTML = `${esc(AREA_LABELS[data.summary.practice_area] || "")} · ${esc(data.summary.urgency)} · ${esc(what)}${a.on_call ? ` · <b style="color:var(--red)">texted ${esc(a.on_call.to)}</b>` : ""}${a.alerted ? ` · alerted ${esc(a.alerted.to)}` : ""}`;
+      $(`no-${i}`).innerHTML = `<span class="out ${esc(a.outcome)}">${esc(OUTCOME_LABELS[a.outcome])}</span>`;
+    } catch (err) {
+      $(`nr-${i}`).innerHTML = `<span style="color:var(--red)">${esc(err.message)}</span>`;
+      if (err.status === 429) { $("nightError").textContent = "Hit the demo's hourly limit. Try again later."; break; }
+    }
+  }
+  $("nightStatus").textContent = "Night complete. Here's what the team sees at 9am.";
+  $("runNight").disabled = false;
+  nightRunning = false;
+  renderBriefing();
+});
+$("showBriefing").addEventListener("click", renderBriefing);
+
+// ---------- the 9am briefing ----------
+// Built from the matters in this browser, in code, with no AI: it only reports what the agent
+// recorded, so it can't invent anything. A real deployment would send it at 8:45 each day.
+function renderBriefing() {
+  const store = FirmStore.load();
+  const night = store.matters.filter((m) => m.agent?.after_hours).slice(0, 30);
+  if (!night.length) {
+    $("briefing").innerHTML = `<div class="empty" style="margin-top:14px">Nothing has come in out of hours yet. Run the night, or ring the firm with the clock set to tonight.</div>`;
+    return;
+  }
+  const rank = (m) => {
+    const a = m.agent, u = m.summary?.urgency;
+    if (u === "emergency") return 0;
+    if (a.outcome === "referred") return 5;
+    if (a.escalated) return 1;
+    if (u === "urgent") return 2;
+    if (a.outcome === "awaiting_callback") return 3;
+    if (a.outcome === "booked") return 4;
+    return 5;
+  };
+  const items = [...night].sort((a, b) => rank(a) - rank(b) || String(a.receivedAt || a.at).localeCompare(String(b.receivedAt || b.at)));
+  const n = (f) => night.filter(f).length;
+  const emergencies = n((m) => m.summary?.urgency === "emergency");
+  const urgent = n((m) => m.summary?.urgency === "urgent");
+  const booked = n((m) => m.agent.outcome === "booked");
+  const byText = n((m) => m.agent.channel === "sms");
+  const todo = (m) => {
+    const a = m.agent, s = m.summary || {};
+    if (s.urgency === "emergency") return `Check ${a.on_call ? a.on_call.to.replace(/ \(.*\)/, "") : "the on-call solicitor"} has reached ${m.contact?.name || "the client"}${a.on_call ? ` (texted at ${a.on_call.at})` : ""}. ${a.escalated ? `With ${a.escalated.to.replace(/ \(.*\)/, "")}.` : ""}`;
+    if (a.escalated) return `${a.escalated.to.replace(/ \(.*\)/, "")} to review: ${a.escalated.reason}`;
+    if (s.urgency === "urgent") return `${a.alerted ? `${a.alerted.to} was alerted. ` : ""}Call first thing${a.booking ? `; consultation already booked ${a.booking.label}` : ""}.`;
+    if (a.outcome === "awaiting_callback") return "Call back today.";
+    return "";
+  };
+  const done = (m) => {
+    const a = m.agent;
+    if (a.booking) return `Booked ${a.booking.label}, confirmation ${a.channel === "sms" ? "texted" : "emailed"}.`;
+    if (a.outcome === "referred") return `Referral ${a.channel === "sms" ? "texted" : "emailed"}. Nothing to do.`;
+    if (a.escalated) return `Not booked. Client acknowledged${a.channel === "sms" ? " by text" : ""}.`;
+    return `Client acknowledged.`;
+  };
+  const firstThing = items.filter((m) => rank(m) <= 3);
+  const rest = items.filter((m) => rank(m) > 3);
+  const row = (m) => `<li class="${rank(m) <= 1 ? "first" : ""}">
+    <span class="meta">${esc((m.simTime || "").split(" ").pop())}</span>
+    <div><div><b>${esc(m.contact?.name || "Unknown")}</b> · ${esc(m.summary?.headline || "")}</div>
+      <div class="done">${esc(done(m))}</div>${todo(m) ? `<div class="todo">→ ${esc(todo(m))}</div>` : ""}</div>
+    <span class="out ${esc(m.agent.outcome)}">${esc(OUTCOME_LABELS[m.agent.outcome] || m.agent.outcome)}</span>
+  </li>`;
+  const sup = firm?.supervisor || "Practice Manager";
+  const subject = `Overnight: ${night.length} enquir${night.length === 1 ? "y" : "ies"}${emergencies ? `, ${emergencies} emergency` : ""}${urgent ? `, ${urgent} urgent` : ""}`;
+  $("briefing").innerHTML = `<div class="briefing">
+    <div class="mailhead"><b>To:</b> ${esc(sup)} and heads of department · <b>8:45am</b><br><b>Subject:</b> ${esc(subject)}</div>
+    <div class="lead">Good morning. ${night.length} enquir${night.length === 1 ? "y" : "ies"} came in while the office was closed, ${byText} of them from missed calls. ${firstThing.length ? `${firstThing.length} need${firstThing.length === 1 ? "s" : ""} someone first thing.` : "Nothing needs anyone first thing."}</div>
+    <div class="counts">
+      <div><b>${night.length}</b><span>Came in</span></div>
+      <div><b>${emergencies}</b><span>Emergencies</span></div>
+      <div><b>${urgent}</b><span>Urgent</span></div>
+      <div><b>${booked}</b><span>Already booked</span></div>
+    </div>
+    ${firstThing.length ? `<h5>First thing</h5><ol>${firstThing.map(row).join("")}</ol>` : ""}
+    ${rest.length ? `<h5>Handled overnight, nothing to do</h5><ol>${rest.map(row).join("")}</ol>` : ""}
+    <div class="foot">Built from the matter register, not written by AI, so it only reports what was recorded. Full notes and audit trails are in the <a href="/firm.html">back office</a>.</div>
+  </div>`;
+}
+
+// ---------- start ----------
+let firm = null;
+firmApi({ action: "firm" }).then((data) => {
+  firm = data.firm;
+  applyFirmLabels(firm);
+  if (data.demo) $("demoBanner").hidden = false;
+  $("firmName").textContent = firm.name;
+  const store = FirmStore.ensureSeed(FirmStore.load(), data.window);
+  FirmStore.save(store);
+  resetPhone();
+}).catch(() => resetPhone());
+renderClock();
+</script>
+</body>
+</html>

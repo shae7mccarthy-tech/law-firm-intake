@@ -182,13 +182,13 @@ function describeStep(t) {
     case "book_consultation":
       return { what: "Booked a consultation", detail: `${r.booking.label} · ref ${r.booking.booking_id}` };
     case "send_client_message":
-      return { what: "Emailed the client", detail: `Template: ${TEMPLATE_LABELS[r.template] || r.template} · ${r.delivery}` };
+      return { what: r.channel === "sms" ? "Texted the client" : "Emailed the client", detail: `Template: ${TEMPLATE_LABELS[r.template] || r.template} · ${r.delivery}` };
     case "alert_fee_earner":
       return { what: `Alerted ${r.alerted}`, detail: t.input.reason };
     case "create_matter":
       return { what: "Recorded the matter", detail: `Status: ${STATUS_LABELS[r.status] || r.status} · intake sheet: ${r.logged_to_sheet}` };
     case "escalate_to_human":
-      return { what: `Escalated to ${r.escalated_to}`, detail: t.input.reason, cls: "stop", icon: "!" };
+      return { what: `Escalated to ${r.escalated_to}`, detail: `${t.input.reason}${r.on_call ? ` Out of hours, so ${r.on_call.texted} was also texted.` : ""}`, cls: "stop", icon: "!" };
     case "finish":
       return { what: "Finished", detail: t.input.staff_summary };
     default:
