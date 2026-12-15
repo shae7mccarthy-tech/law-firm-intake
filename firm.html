@@ -226,6 +226,7 @@
     <button class="tab" role="tab" data-view="diary" aria-selected="true">Diary</button>
     <button class="tab" role="tab" data-view="matters">Matters <span class="n" id="nMatters">0</span></button>
     <button class="tab" role="tab" data-view="inbox">Inbox <span class="n" id="nInbox">0</span></button>
+    <button class="tab" role="tab" data-view="documents">Documents</button>
     <button class="tab" role="tab" data-view="simulate">Simulate</button>
     <button class="tab" role="tab" data-view="connections">Connections <span class="n" id="nConn">0</span></button>
     <button class="tab" role="tab" data-view="settings">Settings</button>
@@ -250,6 +251,23 @@
   <section class="view" id="view-inbox" hidden>
     <div class="chips" id="inboxChips" style="margin-bottom:16px"></div>
     <div id="inbox"></div>
+  </section>
+
+  <section class="view" id="view-documents" hidden>
+    <p style="max-width:720px;margin:0 0 20px;color:var(--ink-2)">Once the firm agrees to act, the document agent collects ID, proof of address, the signed client care letter and anything else the matter needs. It checks each document as it arrives, sends polite reminders on working days, reads the client's replies, and tells the fee earner when the file is complete or has stalled. Dates here are simulated, so you can watch two weeks go by.</p>
+    <div id="dcMain"><div class="empty">Loading…</div></div>
+    <div class="dc-rules card">
+      <span class="eyebrow">Always on</span>
+      <h3 style="margin-top:8px">What the document agent can't do</h3>
+      <ul>
+        <li>Write its own words to a client. It only sends fixed emails, with no links, and only asks for documents on the list for that type of matter.</li>
+        <li>Chase a client more than once a day, at weekends or on bank holidays.</li>
+        <li>Send more than three reminders. The third tells the client their solicitor will call, and two working days later the fee earner is told.</li>
+        <li>Send a second automated "no" for the same document. A person calls instead.</li>
+        <li>Answer a question or deal with a complaint. Any reply that isn't "I'll send it later" goes to the fee earner, and chasing stops.</li>
+        <li>Pause for more than 14 days because a client asked, or keep chasing once everything is in.</li>
+      </ul>
+    </div>
   </section>
 
   <section class="view" id="view-simulate" hidden>
@@ -933,5 +951,6 @@ loadFirm().then((data) => {
   $("week").innerHTML = `<div class="error">Couldn't load the firm: ${esc(err.message)}</div>`;
 });
 </script>
+<script src="/firm-documents.js"></script>
 </body>
 </html>
