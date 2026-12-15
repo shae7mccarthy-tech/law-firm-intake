@@ -23,9 +23,10 @@
 
   async function api(payload) {
     const settings = FirmSettings.load();
+    const conn = FirmIntegrations.load(); // only the CRM matters here: deals move as documents come in
     const res = await fetch("/api/documents", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...payload, ...(settings ? { settings } : {}) }),
+      body: JSON.stringify({ integrations: { crm: conn.crm || null }, ...payload, ...(settings ? { settings } : {}) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Something went wrong.");
@@ -174,7 +175,7 @@
 
   // ---------- rendering ----------
   let flash = new Set();
-  const ICONS = { opened: "+", request: "✉", update: "✉", reminder: "↻", received: "✓", rejected: "✕", quiet: "–", paused: "‖", resumed: "▸", stalled: "!", complete: "★", with_fee_earner: "→", handed_over: "✉", reply: "“", staff: "→", guardrail: "!" };
+  const ICONS = { opened: "+", request: "✉", update: "✉", reminder: "↻", received: "✓", rejected: "✕", quiet: "–", paused: "‖", resumed: "▸", stalled: "!", complete: "★", with_fee_earner: "→", handed_over: "✉", reply: "“", staff: "→", guardrail: "!", crm: "◆" };
   const STATUS = {
     collecting: ["Collecting", "coll"], paused: ["Paused", "pause"], complete: ["Complete", "done"],
     stalled: ["Stalled: with fee earner", "stall"], with_fee_earner: ["With fee earner", "stall"],
@@ -335,6 +336,7 @@
   .dc-events .ev-complete, .dc-events .ev-received { color: var(--green); }
   .dc-events .ev-paused { color: var(--amber); }
   .dc-events .ev-reply { font-style: italic; }
+  .dc-events .ev-crm { color: #b4532a; }
   .dc-mail { margin-top: 4px; }
   .dc-mail summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
   .dc-mail .quote { margin-top: 6px; font-size: 12.5px; font-style: normal; }

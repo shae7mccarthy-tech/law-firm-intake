@@ -9,11 +9,16 @@
 // { action: "reply", file, text, date }                            -> the client replies; Claude reads it
 // { action: "staff", file, op: "received"|"resume"|"hold", item, date }
 //
+// Every action also takes "integrations" (which CRM is connected). When a file changes status
+// (opened, complete, stalled, with the fee earner) the client's deal is moved along in the CRM
+// and the result is written on the file as a "crm" event (lib/integrations.js).
+//
 // The file lives in the visitor's browser and is rebuilt from known fields on every request
 // (cleanFile), so the rules here hold whatever the browser sends.
 
 import { cleanSettings } from "../lib/settings.js";
 import { isDemoMode } from "../lib/triage.js";
+import { crmDocumentUpdate } from "../lib/integrations.js";
 import { catalogue, cleanFile, openFile, runDay, receiveDocument, classifyReply, applyReply, staffAction, todayInLondon, addDays } from "../lib/documents.js";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,6 +49,18 @@ export default async function handler(req, res) {
   const today = todayInLondon();
   const date = ISO.test(String(body.date)) && body.date >= addDays(today, -60) && body.date <= addDays(today, 120) ? body.date : today;
 
+  // Tell the CRM about a status change, and note it on the file. Never fails the action.
+  const crm = async (out, from) => {
+    if (!out?.file) return out;
+    try {
+      const r = await crmDocumentUpdate({ integrations: body.integrations, file: out.file, from });
+      if (r) out.file.events.push({ date, type: "crm", text: `${r.name}: ${r.summary}${r.status === "simulated" ? " (demo)" : ""}` });
+    } catch (err) {
+      console.error("CRM update failed:", err);
+    }
+    return out;
+  };
+
   try {
     switch (body.action) {
       case "catalogue":
@@ -53,25 +70,28 @@ export default async function handler(req, res) {
         const contact = { name: String(body.contact?.name || "").slice(0, 120), email: String(body.contact?.email || "").slice(0, 200) };
         if (!contact.name || !contact.email) return send(res, 400, { error: "The file needs the client's name and email." });
         const out = openFile({ id: String(body.id || "").slice(0, 20), matter_id: String(body.matter_id || "").slice(0, 20), contact, area: String(body.area || ""), date }, settings);
-        return send(res, 200, out);
+        return send(res, 200, await crm(out, null));
       }
 
       case "day": {
         const files = (Array.isArray(body.files) ? body.files : []).slice(0, 30).map(cleanFile).filter(Boolean);
         const emails = [];
-        const out = files.map((f) => {
+        const out = [];
+        for (const f of files) {
+          const from = f.status; // runDay changes the file in place
           const r = runDay(f, date, settings);
           emails.push(...r.emails.map((e) => ({ ...e, file_id: f.id, matter_id: f.matter_id })));
-          return r.file;
-        });
+          out.push((await crm(r, from)).file);
+        }
         return send(res, 200, { files: out, emails });
       }
 
       case "upload": {
         const file = cleanFile(body.file);
         if (!file) return send(res, 400, { error: "Unknown file." });
+        const from = file.status;
         const out = receiveDocument(file, { item: String(body.item || ""), problem: body.problem ? String(body.problem) : null, date }, settings);
-        return send(res, out.error ? 400 : 200, out);
+        return send(res, out.error ? 400 : 200, out.error ? out : await crm(out, from));
       }
 
       case "reply": {
@@ -81,13 +101,15 @@ export default async function handler(req, res) {
         if (text.length < 2) return send(res, 400, { error: "Type the client's reply first." });
         if (rateLimited(req)) return send(res, 429, { error: "Too many replies from this connection. Please try again later." });
         const classification = await classifyReply(text, date);
-        return send(res, 200, { ...applyReply(file, { text, date, classification }, settings), classification });
+        const from = file.status;
+        return send(res, 200, { ...(await crm(applyReply(file, { text, date, classification }, settings), from)), classification });
       }
 
       case "staff": {
         const file = cleanFile(body.file);
         if (!file) return send(res, 400, { error: "Unknown file." });
-        return send(res, 200, staffAction(file, { op: String(body.op || ""), item: String(body.item || ""), date }, settings));
+        const from = file.status;
+        return send(res, 200, await crm(staffAction(file, { op: String(body.op || ""), item: String(body.item || ""), date }, settings), from));
       }
 
       default:

@@ -167,7 +167,7 @@
   .conn .acts { display: flex; gap: 10px; align-items: center; margin-top: auto; flex-wrap: wrap; }
   .conn .acts .btn { padding: 9px 14px; font-size: 13px; }
   .conn .small { font-size: 12px; color: var(--muted); }
-  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 18px 0 26px; }
+  .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 18px 0 26px; }
   .flow div { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-size: 13px; color: var(--ink-2); }
   .flow b { display: block; font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; }
   .rules { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 14px 18px; font-size: 13.5px; color: var(--ink-2); }
@@ -294,12 +294,13 @@
   </section>
 
   <section class="view" id="view-connections" hidden>
-    <p style="max-width:700px;margin:0;color:var(--ink-2)">Connect the systems your fee earners already use. The agent then books consultations straight into their diaries, reads their busy times so it never double-books a hearing, and files every new enquiry in your case management system with the fee-earner note attached. No re-typing.</p>
+    <p style="max-width:700px;margin:0;color:var(--ink-2)">Connect the systems your fee earners already use. The agent then books consultations straight into their diaries, reads their busy times so it never double-books a hearing, files every new enquiry in your case management system with the fee-earner note attached, and keeps your CRM's enquiry pipeline up to date. No re-typing.</p>
     <div class="flow">
       <div><b>1 · Enquiry</b>A client writes in on your website, day or night.</div>
       <div><b>2 · Agent</b>Triage, conflict check, booking, emails, all within your rules.</div>
       <div><b>3 · Diary</b>The consultation appears in the right fee earner's calendar.</div>
       <div><b>4 · Case system</b>Contact, pending matter and the intake note, ready for the first call.</div>
+      <div><b>5 · CRM</b>A lead with its source and stage, moved along as documents come in.</div>
     </div>
     <div class="conn-group">
       <span class="eyebrow">Diaries</span>
@@ -311,12 +312,19 @@
       <h3>Where new enquiries are filed</h3>
       <div class="conn-grid" id="connCase"></div>
     </div>
+    <div class="conn-group">
+      <span class="eyebrow">CRM</span>
+      <h3>Where you follow up every enquiry</h3>
+      <p class="hint" style="margin:4px 0 0;max-width:700px">Every enquiry you can act on becomes a lead, including the ones still waiting for a call back and the missed calls the agent texted back, so you can see which enquiries turn into clients and which go cold.</p>
+      <div class="conn-grid" id="connCrm"></div>
+    </div>
     <div class="rules">
       <span class="eyebrow">Always on</span>
       <ul>
         <li>Escalated enquiries (a possible conflict, or someone in danger) are never copied anywhere until a person has decided. Your case system never holds a record of someone you may be acting against.</li>
         <li>Enquiries you don't cover aren't copied at all, so you don't keep personal data you have no use for.</li>
         <li>The diary event shows only the client's name, the practice area and a reference. The full note goes to the case system, behind its access controls, not to a diary the whole team can see.</li>
+        <li>Your CRM gets only what it needs to follow up: name, contact details, where the enquiry came from, practice area, urgency and the next step. Never the client's own words, the other parties or risk flags.</li>
         <li>If a system is down, the enquiry is still handled and recorded here, and the failed copy is flagged on the matter for a person to fix.</li>
       </ul>
     </div>
@@ -808,22 +816,23 @@ $("resetSettings").addEventListener("click", async () => {
 document.querySelector('[data-view="settings"]').addEventListener("click", openSettings);
 
 // ---------- connections ----------
-// Diaries (Outlook, Google Calendar) and case systems (Clio, LEAP). One of each can be
+// Diaries (Outlook, Google Calendar), case systems (Clio, LEAP) and CRMs (Clio Grow,
+// HubSpot). One of each can be
 // connected. Sign-in is simulated in the demo; see lib/integrations.js for the real requests.
-const CONNECTOR_NAMES = { outlook: "Outlook", google: "Google Calendar", clio: "Clio", leap: "LEAP" };
+const CONNECTOR_NAMES = { outlook: "Outlook", google: "Google Calendar", clio: "Clio", leap: "LEAP", clio_grow: "Clio Grow", hubspot: "HubSpot" };
 let connectors = [];
 let conn = FirmIntegrations.load();
 
 function syncLine(sync) {
   const ok = (sync || []).filter((x) => x.status === "simulated" || x.status === "synced");
-  return ok.length ? ` · ${ok.map((x) => `${connectorMark(x.connector, 14)} ${esc(x.kind === "diary" ? "in " + x.name : "filed in " + x.name)}`).join(" ")}` : "";
+  return ok.length ? ` · ${ok.map((x) => `${connectorMark(x.connector, 14)} ${esc(x.kind === "diary" ? "in " + x.name : x.kind === "crm" ? "lead in " + x.name : "filed in " + x.name)}`).join(" ")}` : "";
 }
 
 function renderConnections() {
-  const n = [conn.diary, conn.case].filter(Boolean).length;
-  $("nConn").textContent = n;
-  const on = [conn.diary, conn.case].filter(Boolean);
-  $("legendConn").innerHTML = on.length ? `${on.map((id) => connectorMark(id, 13)).join(" ")} Synced with ${on.map((id) => CONNECTOR_NAMES[id]).join(" and ")}` : "";
+  const on = [conn.diary, conn.case, conn.crm].filter(Boolean);
+  $("nConn").textContent = on.length;
+  const names = on.map((id) => CONNECTOR_NAMES[id]);
+  $("legendConn").innerHTML = on.length ? `${on.map((id) => connectorMark(id, 13)).join(" ")} Synced with ${names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0]}` : "";
   if (!connectors.length) return;
   const card = (c) => {
     const active = conn[c.kind] === c.id;
@@ -843,6 +852,7 @@ function renderConnections() {
   };
   $("connDiary").innerHTML = connectors.filter((c) => c.kind === "diary").map(card).join("");
   $("connCase").innerHTML = connectors.filter((c) => c.kind === "case").map(card).join("");
+  $("connCrm").innerHTML = connectors.filter((c) => c.kind === "crm").map(card).join("");
   document.querySelectorAll("[data-connect]").forEach((b) => b.addEventListener("click", () => openConnect(b.dataset.connect)));
   document.querySelectorAll("[data-disconnect]").forEach((b) => b.addEventListener("click", () => disconnect(b.dataset.disconnect)));
 }
@@ -885,6 +895,8 @@ function openConnect(id) {
       const added = (data.busy || []).length;
       flash(c.kind === "diary"
         ? `${c.name} connected. ${added} busy times read from your fee earners' calendars, and new bookings will appear there.`
+        : c.kind === "crm"
+        ? `${c.name} connected. Every new enquiry will appear there as a lead, with where it came from and what happens next.`
         : `${c.name} connected. New enquiries will be filed there with the fee-earner note.`);
     } catch (err) {
       $("connGo").disabled = false;
