@@ -1,0 +1,5 @@
+Subject: Rydym wedi cael eich ymholiad
+
+Annwyl {first_name},
+
+Diolch am gysylltu â {firm_name}. Rydym wedi cael eich ymholiad a bydd aelod o'n tîm yn cysylltu â chi, fel arfer o fewn un diwrnod gwaith.

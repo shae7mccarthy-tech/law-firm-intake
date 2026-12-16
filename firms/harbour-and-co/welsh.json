@@ -1,0 +1,33 @@
+{
+  "_note": "Welsh names for this firm's practice areas and the documents in practice-areas.json. Not yet checked by a fluent Welsh speaker.",
+  "area_labels": {
+    "conveyancing": "Trawsgludo",
+    "family": "Cyfraith Teulu",
+    "wills_probate": "Ewyllysiau a Phrofiant",
+    "employment": "Cyflogaeth",
+    "personal_injury": "Anafiadau Personol",
+    "dispute_resolution": "Datrys Anghydfodau"
+  },
+  "documents": {
+    "mortgage in principle": "cytundeb morgais mewn egwyddor",
+    "photo ID": "prawf adnabod gyda llun",
+    "proof of address": "prawf o'ch cyfeiriad",
+    "memorandum of sale from the estate agent": "memorandwm gwerthu gan yr asiant tai",
+    "marriage or civil partnership certificate": "tystysgrif priodas neu bartneriaeth sifil",
+    "any court papers": "unrhyw bapurau llys",
+    "details of the family home and mortgage": "manylion cartref y teulu a'r morgais",
+    "a copy of the will": "copi o'r ewyllys",
+    "the death certificate": "y dystysgrif marwolaeth",
+    "a list of known assets and debts": "rhestr o'r asedau a'r dyledion sy'n hysbys",
+    "contract of employment": "contract cyflogaeth",
+    "dismissal letter or email": "llythyr neu e-bost diswyddo",
+    "last three months' payslips": "slipiau cyflog y tri mis diwethaf",
+    "the grievance and any replies": "y gŵyn ac unrhyw atebion",
+    "details and photos of the accident": "manylion a lluniau o'r ddamwain",
+    "GP or hospital notes": "nodiadau meddyg teulu neu ysbyty",
+    "receipts for any losses": "derbynebau am unrhyw golledion",
+    "the claim form and all court papers": "y ffurflen hawlio a holl bapurau'r llys",
+    "the contract or order": "y contract neu'r archeb",
+    "invoices and correspondence with the other side": "anfonebau a gohebiaeth gyda'r parti arall"
+  }
+}

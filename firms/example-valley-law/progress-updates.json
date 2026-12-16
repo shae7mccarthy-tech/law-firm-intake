@@ -1,0 +1,13 @@
+{
+  "no_news_after_days": 7,
+  "conveyancing": {
+    "stages": {
+      "completed": {
+        "next": "We will pay any Land Transaction Tax due and register you as the owner at HM Land Registry. We will post your deeds pack to you when registration is done, usually within three months."
+      }
+    },
+    "waiting": {
+      "chain": "the other buyers and sellers in your chain to be ready"
+    }
+  }
+}

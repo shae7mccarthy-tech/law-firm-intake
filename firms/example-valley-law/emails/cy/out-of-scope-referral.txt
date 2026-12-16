@@ -1,0 +1,5 @@
+Subject: Eich ymholiad
+
+Annwyl {first_name},
+
+Diolch am gysylltu â {firm_name}. Yn anffodus, nid yw hwn yn faes cyfraith rydym yn ymdrin ag ef, felly ni allwn helpu y tro hwn. Gall gwasanaeth Find a Solicitor Cymdeithas y Gyfraith (solicitors.lawsociety.org.uk) eich helpu i ddod o hyd i gwmni sy'n gallu helpu.

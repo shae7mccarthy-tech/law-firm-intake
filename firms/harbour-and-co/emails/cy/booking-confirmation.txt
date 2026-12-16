@@ -1,0 +1,5 @@
+Subject: Eich ymgynghoriad: {booking_time}
+
+Annwyl {first_name},
+
+Diolch am gysylltu â {firm_name}. Mae eich ymgynghoriad cyntaf dros y ffôn gyda'n tîm {area} wedi'i drefnu ar gyfer {booking_time} (cyfeirnod {booking_ref}). Byddwn yn eich ffonio ar y rhif a roesoch i ni. Os nad yw'r amser hwnnw'n gyfleus, atebwch yr e-bost hwn.

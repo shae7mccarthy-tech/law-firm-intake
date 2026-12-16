@@ -1,0 +1,8 @@
+Subject: Cyn eich ymgynghoriad
+
+Annwyl {first_name},
+
+Er mwyn i ni wneud y gorau o'ch ymgynghoriad, byddai'n ddefnyddiol cael y canlynol wrth law os oes gennych chi nhw:
+{documents}
+
+Peidiwch â phoeni os na allwch chi ddod o hyd i bopeth.

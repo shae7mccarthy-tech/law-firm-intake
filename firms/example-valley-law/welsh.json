@@ -1,0 +1,17 @@
+{
+  "_note": "Welsh names for this firm's practice areas and the documents in practice-areas.json. Not yet checked by a fluent Welsh speaker.",
+  "area_labels": {
+    "conveyancing": "Trawsgludo",
+    "wills_probate": "Ewyllysiau a Phrofiant",
+    "farm_and_land": "Ffermydd a Thir"
+  },
+  "documents": {
+    "mortgage in principle": "cytundeb morgais mewn egwyddor",
+    "photo ID": "prawf adnabod gyda llun",
+    "proof of address": "prawf o'ch cyfeiriad",
+    "a copy of the will": "copi o'r ewyllys",
+    "the death certificate": "y dystysgrif marwolaeth",
+    "title plan or deeds": "cynllun teitl neu weithredoedd",
+    "any tenancy agreement": "unrhyw gytundeb tenantiaeth"
+  }
+}

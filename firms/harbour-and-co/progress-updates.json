@@ -1,0 +1,123 @@
+{
+  "no_news_after_days": 5,
+  "conveyancing": {
+    "stages": {
+      "instructed": {
+        "label": "File opened",
+        "done": "we have opened your file and started work on your purchase",
+        "next": "We will order the property searches and ask the seller's solicitor for the draft contract."
+      },
+      "searches_ordered": {
+        "label": "Searches ordered",
+        "done": "we have ordered the local authority, water and environmental searches",
+        "next": "Search results usually take between two and six weeks, depending on the council."
+      },
+      "contract_received": {
+        "label": "Draft contract received",
+        "done": "we have received the draft contract and property information from the seller's solicitor",
+        "next": "We are checking them and will send the seller's solicitor any questions."
+      },
+      "enquiries_raised": {
+        "label": "Questions sent to the seller's solicitor",
+        "done": "we have sent our questions about the property to the seller's solicitor",
+        "next": "We are waiting for their answers. This is often the longest part of a purchase."
+      },
+      "searches_back": {
+        "label": "Search results back",
+        "done": "your search results have come back",
+        "next": "We are reviewing them and will include anything important in our report to you."
+      },
+      "mortgage_offer": {
+        "label": "Mortgage offer received",
+        "done": "we have received a copy of your mortgage offer from your lender",
+        "next": "We are checking the lender's conditions."
+      },
+      "enquiries_answered": {
+        "label": "Questions answered",
+        "done": "the seller's solicitor has answered our questions",
+        "next": "We are checking the answers and will let you know if we need anything from you."
+      },
+      "report_sent": {
+        "label": "Report sent to the client",
+        "done": "we have sent you our report on the property and the contract to sign",
+        "next": "Once we have your signed contract and deposit, we can work towards agreeing an exchange date with everyone in the chain."
+      },
+      "exchanged": {
+        "label": "Contracts exchanged",
+        "done": "contracts have been exchanged, so your purchase is now legally binding",
+        "next": "Completion will take place on the date agreed at exchange."
+      },
+      "completed": {
+        "label": "Completed",
+        "done": "your purchase has completed",
+        "next": "We will pay any Land Transaction Tax due and apply to register you as the owner at HM Land Registry. Registration can take several months, and we will write to you when it is done."
+      }
+    },
+    "waiting": {
+      "seller_solicitor": "the seller's solicitor to reply to our questions",
+      "contract": "the seller's solicitor to send the draft contract",
+      "council": "the local council to return the search results",
+      "lender": "your lender to issue the mortgage offer",
+      "chain": "everyone in the chain to be ready to agree a date",
+      "client": "you to return the signed documents we sent you",
+      "land_registry": "HM Land Registry to complete the registration"
+    }
+  },
+  "wills_probate": {
+    "stages": {
+      "instructed": {
+        "label": "File opened",
+        "done": "we have opened the file for the estate and started work",
+        "next": "We will write to the banks and other organisations to find out what the estate holds."
+      },
+      "assets_requested": {
+        "label": "Banks and others contacted",
+        "done": "we have written to the banks, pension providers and other organisations to ask for balances",
+        "next": "Replies usually take between two and eight weeks."
+      },
+      "valuations_back": {
+        "label": "Values confirmed",
+        "done": "we now have the values for the estate's assets",
+        "next": "We will prepare the inheritance tax forms."
+      },
+      "tax_done": {
+        "label": "Inheritance tax forms done",
+        "done": "we have completed the inheritance tax forms",
+        "next": "We will apply for the grant of probate."
+      },
+      "grant_applied": {
+        "label": "Grant of probate applied for",
+        "done": "we have applied to the Probate Registry for the grant of probate",
+        "next": "The Probate Registry is currently taking several weeks to issue grants. We will tell you as soon as it arrives."
+      },
+      "grant_issued": {
+        "label": "Grant of probate issued",
+        "done": "the grant of probate has been issued",
+        "next": "We will now collect in the estate's money and deal with any property."
+      },
+      "assets_collected": {
+        "label": "Assets collected",
+        "done": "we have collected the money held in the estate's accounts",
+        "next": "We will settle the estate's bills and prepare the estate accounts."
+      },
+      "accounts_sent": {
+        "label": "Estate accounts sent",
+        "done": "we have sent the estate accounts for approval",
+        "next": "Once they are approved, we can pay out the estate."
+      },
+      "distributed": {
+        "label": "Estate paid out",
+        "done": "the estate has been paid out to the beneficiaries",
+        "next": "We will close the file. Thank you for your patience."
+      }
+    },
+    "waiting": {
+      "banks": "the banks and other organisations to confirm the balances",
+      "valuations": "the valuations for the property and other assets",
+      "registry": "the Probate Registry to issue the grant",
+      "hmrc": "HMRC to confirm the inheritance tax position",
+      "sale": "the sale of the property to complete",
+      "client": "you to return the signed documents we sent you"
+    }
+  }
+}
