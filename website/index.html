@@ -302,8 +302,10 @@ input[type=range]{padding:0;border:0;background:none;height:44px;min-height:0;ac
 .rcard.on{opacity:1}
 @media(max-width:700px){.rcard{display:none}.pin{padding-top:80px}}
 /* agents */
-.agents{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:56px}
-@media(max-width:860px){.agents{grid-template-columns:minmax(0,1fr)}}
+.agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:56px}
+@media(max-width:1100px){.agents{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:700px){.agents{grid-template-columns:minmax(0,1fr)}}
+.src{font-size:13px;color:var(--mute);border-left:2px solid var(--peach);padding-left:10px}
 .agent{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(22px,3vw,36px);display:flex;flex-direction:column;gap:14px}
 .agent .st{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:var(--ok)}
 .agent .st::before{content:"";width:8px;height:8px;border-radius:50%;background:#2f9e56;box-shadow:0 0 8px #2f9e56}
@@ -346,7 +348,7 @@ html:not(.drafts) .two{grid-template-columns:minmax(0,1fr)}
  <div class="face"><canvas id="orb" aria-hidden="true"></canvas>
   <div class="chip"><b>South Wales</b>Built for high-street law firms</div>
   <h1>Every enquiry answered. <span>Every fee earner briefed.</span></h1>
-  <p class="lede">Tenet builds agents that streamline operations for high-street law firms. The first one answers every new enquiry straight away, asks the questions your team would ask, and hands the right fee earner a clear note, so more of the people who contact you become clients.</p>
+  <p class="lede">Tenet builds agents that streamline operations for high-street law firms. They answer every new enquiry straight away, follow up until each one is won or closed, chase documents, keep clients updated and log complaints the same day, so your fee earners spend their time on legal work.</p>
   <div class="ctas"><a class="btn pri" href="#talk">Talk to us</a><a class="btn sec" href="#how">How it works</a></div>
  </div>
 
@@ -432,35 +434,74 @@ html:not(.drafts) .two{grid-template-columns:minmax(0,1fr)}
   <div class="agents">
     <article class="agent">
       <span class="st">In the prototype</span>
-      <h3>Front desk agent</h3>
+      <h3>Front desk</h3>
       <p>Answers every new enquiry in seconds, day or night, asks your qualifying questions, runs the conflict check, books the consultation and briefs the right fee earner.</p>
       <div class="panel" aria-label="Example front desk activity">
-        <div class="row"><span>Probate enquiry · Bridgend</span><span class="chipx g">Booked</span></div>
-        <div class="row"><span>Missed call · 7:42 pm</span><span class="chipx">Texted back</span></div>
-        <div class="row"><span>Ymholiad ysgariad · Caerdydd</span><span class="chipx">Replied in Welsh</span></div>
-        <div class="row"><span>Injunction needed today</span><span class="chipx o">To a person</span></div>
+        <div class="row"><span>Probate · Bridgend</span><span class="chipx g">Booked</span></div>
+        <div class="row"><span>Ysgariad · Caerdydd</span><span class="chipx">In Welsh</span></div>
+        <div class="row"><span>Injunction today</span><span class="chipx o">To a person</span></div>
       </div>
     </article>
     <article class="agent">
       <span class="st">In the prototype</span>
-      <h3>Document chasing agent</h3>
+      <h3>Missed calls and out of hours</h3>
+      <p>A missed call gets a text back straight away, and the caller can finish their enquiry by text. Emergencies reach your on-call contact, and everything else is waiting in a 9am briefing.</p>
+      <div class="panel" aria-label="Example out-of-hours activity">
+        <div class="row"><span>Missed call 7:42pm</span><span class="chipx">Texted back</span></div>
+        <div class="row"><span>Police station 2am</span><span class="chipx o">On call told</span></div>
+        <div class="row"><span>4 overnight</span><span class="chipx g">9am briefing</span></div>
+      </div>
+    </article>
+    <article class="agent">
+      <span class="st">In the prototype</span>
+      <h3>Follow-up</h3>
+      <p>Most firms don't lose clients at the front door but in the quiet after it. It nudges fee earners to call back, checks in twice with anyone still deciding, and shows every week in pounds what was won, lost and won back.</p>
+      <div class="panel" aria-label="Example follow-up activity">
+        <div class="row"><span>Call-back 2h late</span><span class="chipx o">Nudged</span></div>
+        <div class="row"><span>Thinking it over</span><span class="chipx">Check-in</span></div>
+        <div class="row"><span>Fees won this week</span><span class="chipx g">£6,150</span></div>
+      </div>
+    </article>
+    <article class="agent">
+      <span class="st">In the prototype</span>
+      <h3>Document chasing</h3>
       <p>Once a client instructs, it chases the documents the file needs, using your approved wording, pauses when a client asks, and flags files that have stalled.</p>
       <div class="panel" aria-label="Example document checklist for a conveyancing file">
         <div class="row"><span>Photo ID</span><span class="chipx g">Received</span></div>
-        <div class="row"><span>Proof of address</span><span class="chipx g">Received</span></div>
         <div class="row"><span>Source of funds</span><span class="chipx">Chased twice</span></div>
-        <div class="row"><span>Signed client care letter</span><span class="chipx r">Stalled · flagged</span></div>
+        <div class="row"><span>Client care letter</span><span class="chipx r">Flagged</span></div>
+      </div>
+    </article>
+    <article class="agent">
+      <span class="st">In the prototype</span>
+      <h3>Progress updates</h3>
+      <p>Clients chase because they don't know what's happening. On conveyancing and probate files it sends a short update when a stage is done, and when there's no news it says what the file is waiting on, so fewer calls reach your team.</p>
+      <div class="panel" aria-label="Example progress updates">
+        <div class="row"><span>Searches back</span><span class="chipx g">Update sent</span></div>
+        <div class="row"><span>No news</span><span class="chipx">Waiting on lender</span></div>
+        <div class="row"><span>Exchange date?</span><span class="chipx o">Fee earner</span></div>
+      </div>
+    </article>
+    <article class="agent">
+      <span class="st">In the prototype</span>
+      <h3>Complaints desk</h3>
+      <p>When a client complains, it sends a same-day acknowledgement with who is handling it, the final response date and Legal Ombudsman details, then keeps the 8-week clock and a register your COLP can read.</p>
+      <div class="panel" aria-label="Example complaints register">
+        <div class="row"><span>New complaint</span><span class="chipx g">Acknowledged</span></div>
+        <div class="row"><span>Response due</span><span class="chipx">Day 28 of 56</span></div>
+        <div class="row"><span>Closed by</span><span class="chipx r">A person</span></div>
       </div>
     </article>
   </div>
   <p class="cap">Illustrative activity with fictional clients.</p>
+  <p class="src">Why updates and complaints: complaints to the Legal Ombudsman rose 37% in 2025/26, and 46% were about poor communication or delay. <span class="tag draft">Check before publishing</span></p>
   <div class="caps">
-    <div class="cap4"><h3>Set up without code</h3><p>Your team chooses practice areas, urgency rules and email wording on a simple settings page, and can change them any time.</p></div>
-    <div class="cap4"><h3>Out of hours, covered</h3><p>Missed calls get a text back with a link to the front desk. Overnight enquiries are answered, and your team gets a briefing at 9am.</p></div>
-    <div class="cap4"><h3>Cymraeg</h3><p>Enquiries written in Welsh are understood and answered in Welsh, so clients can write in the language they prefer.</p></div>
-    <div class="cap4"><h3>Works with your systems</h3><p>Built to connect to the diary and case system you already use. We connect them with each pilot firm.</p><div class="logos"><span>Outlook</span><span>Google Calendar</span><span>Clio</span><span>LEAP</span></div></div>
+    <div class="cap4"><h3>Set up for your firm, no code</h3><p>Your practice areas, urgency rules, wording, office hours and complaints handler are set once for your firm. Your team can change them any time on a simple settings page.</p></div>
+    <div class="cap4"><h3>Cymraeg</h3><p>Enquiries written in Welsh are understood and answered in Welsh, so clients can write in the language they prefer.</p><p class="draft"><span class="tag">Check before publishing</span> Welsh wording still needs a fluent speaker's review.</p></div>
+    <div class="cap4"><h3>Works with your systems</h3><p>Built to connect to the diary, case system and CRM you already use. Every new lead lands in your CRM, tagged by where it came from.</p><div class="logos"><span>Outlook</span><span>Google Calendar</span><span>Clio</span><span>LEAP</span><span>Clio Grow</span><span>HubSpot</span></div></div>
+    <div class="cap4"><h3>Your data, your control</h3><p>Your firm stays in control of client data. It's used only to handle your firm's work, and the CRM never receives a client's own words or risk flags.</p></div>
   </div>
-  <p class="cap draft"><span class="tag">Check before publishing</span> Diary and case system links are simulated in the prototype today; keep the wording as "built to connect" until a pilot runs live.</p>
+  <p class="cap draft"><span class="tag">Check before publishing</span> Diary, case system and CRM links are simulated in the prototype today; keep the wording as "built to connect" until a pilot runs live.</p>
 </section>
 
 <section class="band wrap" id="demo">
@@ -480,10 +521,10 @@ html:not(.drafts) .two{grid-template-columns:minmax(0,1fr)}
 <section class="band wrap" id="results" style="padding-top:0">
   <div class="head" style="margin-bottom:0">
     <div><div class="eye">Early testing</div><h2>Tested before it meets a client. <span>And tested again with every firm.</span></h2></div>
-    <p class="lede">Our expanded test set has 50 sample enquiries, including messy, emotional and urgent ones. The first 26 were also run against a simple keyword sorter.</p>
+    <p class="lede">Our test set has 55 sample enquiries, including messy, emotional, urgent and Welsh ones. The safety rules are also checked by 134 automated tests every time we change anything.</p>
   </div>
   <div class="res" id="res"></div>
-  <p class="cap">Internal tests: 50 sample enquiries (15 December 2026) and the first 26 against a keyword sorter (12 December 2026). These are small sets: we'll re-test on real, anonymised enquiries with each pilot firm. <span class="tag draft">Check before publishing</span></p>
+  <p class="cap">Internal tests: 55 sample enquiries (16 December 2026) and the first 26 against a keyword sorter (12 December 2026). These are small sets: we'll re-test on real, anonymised enquiries with each pilot firm. <span class="tag draft">Check before publishing</span></p>
 </section>
 
 <section class="band calcband" id="calculator"><div class="wrap">
@@ -583,7 +624,7 @@ tabs.addEventListener('keydown',e=>{const i=[...tabs.children].indexOf(document.
 show(0);
 
 const res=[
- {big:'<span class="cnt" data-v="50">50</span><em> of 50</em>',t:'sample enquiries handled correctly in our expanded test set.',a:100,al:'50 of 50'},
+ {big:'<span class="cnt" data-v="55">55</span><em> of 55</em>',t:'sample enquiries handled correctly in our latest full test run.',a:100,al:'55 of 55'},
  {big:'<span class="cnt" data-v="100">100</span><em>%</em>',t:'of enquiries sorted into the right practice area.',a:100,b:69,al:'100%',bl:'69%'},
  {big:'0<em> of 10</em>',t:'urgent matters missed. The keyword sorter missed one.',a:100,b:90,al:'10 of 10',bl:'9 of 10'},
  {big:'<span class="cnt" data-v="6">6</span><em> of 6</em>',t:'messy, rambling enquiries sorted correctly.',a:100,b:0,al:'6 of 6',bl:'0 of 6'}
@@ -595,8 +636,11 @@ const safe=[
  ['Emergencies go to a person','Domestic abuse, injunctions, imminent hearings and police station calls go straight to your team, with 999 shown to anyone in danger.'],
  ['Conflict check first','Every party is checked against your records before a consultation is booked, and it never books through a conflict.'],
  ['Approved wording only','Clients only receive messages from templates your firm signs off, so nothing can drift into advice.'],
- ['UK GDPR and confidentiality','Client details are used only to handle the enquiry for your firm. <span class="draft"><span class="tag">Placeholder</span> Add hosting, retention and DPA details once agreed.</span>'],
- ['Nothing gets lost','If any step fails, a basic note is still logged and flagged to a person. Every action is in an audit trail your team can see.']
+ ['UK GDPR and confidentiality','Your firm stays in control of client data, which is used only to handle your firm\'s work. The CRM never receives a client\'s own words. <span class="draft"><span class="tag">Placeholder</span> Add retention and DPA details once agreed.</span>'],
+ ['Nothing gets lost','If any step fails, a basic note is still logged and flagged to a person. Every action is in an audit trail your team can see.'],
+ ['Rules in code, not just prompts','The safety rules are enforced in software, not left to the AI, and 134 automated tests check them every time anything changes.'],
+ ['A person makes every decision','Agents never close a complaint, never mark a client as lost and never decide what a client should do. Your team does.'],
+ ['Calm, capped contact','At most one unprompted update a day, never at weekends, and no more than two check-ins with anyone still deciding.']
 ];
 $('#safe').innerHTML=safe.map(s=>`<div><h3>${s[0]}</h3><p>${s[1]}</p></div>`).join('');
 
@@ -607,11 +651,14 @@ const qs=[
  ['Does Tenet give legal advice?','No. It answers, asks your qualifying questions and books the first conversation. Every matter is reviewed by a solicitor, and client messages only use wording your firm approves.'],
  ['What happens with urgent or sensitive enquiries?','They go straight to a person at your firm. Anyone who may be in danger is told to call 999.'],
  ['Will it sound like our firm?','Yes. It uses your firm\'s name, practice areas, offices and tone, and only covers the work you take on. Work you don\'t do is politely redirected.'],
- ['Does it work with our diary and case management system?','It\'s built to connect to Outlook, Google Calendar, Clio and LEAP. We set up the link with each pilot firm, and until then notes and bookings arrive by email.'],
- ['Can it handle enquiries in Welsh?','Yes. It understands enquiries written in Welsh and replies in Welsh, so clients can write in the language they prefer.'],
+ ['Does it work with our diary, case management system and CRM?','It\'s built to connect to Outlook, Google Calendar, Clio and LEAP, and to Clio Grow and HubSpot for leads. We set up the links with each pilot firm, and until then notes and bookings arrive by email.'],
+ ['What about enquiries that go quiet?','The follow-up agent nudges your fee earner if a call-back is waiting, and checks in twice, politely, with anyone who says they\'re thinking about it. A weekly report shows in pounds what was won, what was lost and why.'],
+ ['Can it cut down "any news?" calls?','Yes. On conveyancing and probate files, clients get a short update when each stage is done, and a "still waiting on" note when there\'s no news. Questions it can\'t answer go to the fee earner.'],
+ ['How does it help with complaints?','Any complaint gets a same-day acknowledgement with who is handling it, when they\'ll respond and the Legal Ombudsman\'s details. Your handler gets reminders through the 8-week period, and your COLP gets a register. The agent never responds to the complaint itself.'],
+ ['Can it handle enquiries in Welsh?','Yes. It understands enquiries written in Welsh and replies in Welsh, so clients can write in the language they prefer. <span class="draft"><span class="tag">Check before publishing</span> Welsh wording still needs a fluent speaker\'s review.</span>'],
  ['What happens after a client instructs?','The document chasing agent takes over the chasing: ID, proof of address, source of funds and the signed client care letter. It uses your approved wording, pauses if the client asks, and flags files that stall.'],
- ['Do we need anyone technical to set it up?','No. Practice areas, urgency rules and email wording are set on a simple settings page that anyone at the firm can use.'],
- ['How is client data protected?','It\'s used only to handle the enquiry for your firm. <span class="draft"><span class="tag">Placeholder</span> Add hosting location, retention period and the data processing agreement once finalised.</span>'],
+ ['Do we need anyone technical to set it up?','No. We set your firm up from your practice areas, urgency rules, wording, office hours and complaints handler, with no code. After that, anyone at the firm can change them on a simple settings page.'],
+ ['How is client data protected?','Your firm stays in control of client data, and it\'s used only to handle your firm\'s work. We\'ve written a UK GDPR and SRA compliance pack you can review before any pilot. <span class="draft"><span class="tag">Placeholder</span> Add hosting location, retention period and the data processing agreement once finalised.</span>'],
  ['How much does it cost?','We\'ll talk about that once we understand your firm and your enquiries. Get in touch and we\'ll start with a conversation.']
 ];
 $('#qs').innerHTML=qs.map((q,i)=>`<details${i?'':' open'}><summary>${q[0]}</summary><p>${q[1]}</p></details>`).join('');
