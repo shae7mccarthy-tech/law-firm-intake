@@ -1,0 +1,5 @@
+Subject: We've received your enquiry
+
+Dear {first_name},
+
+Thank you for contacting {firm_name}. We've received your enquiry and a member of our team will be in touch, usually within one working day.

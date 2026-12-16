@@ -1,0 +1,5 @@
+Subject: Your consultation: {booking_time}
+
+Dear {first_name},
+
+Thank you for contacting {firm_name}. Your initial phone consultation with our {area} team is booked for {booking_time} (reference {booking_ref}). We'll call you on the number you gave us. If that time doesn't suit, just reply to this email.

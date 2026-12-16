@@ -1,0 +1,5 @@
+Subject: Your enquiry: we'll be in touch shortly
+
+Dear {first_name},
+
+Thank you for contacting {firm_name}. We've marked your enquiry as a priority and someone will contact you as soon as possible, today if we can.

@@ -1,0 +1,17 @@
+[
+  { "key": "conveyancing", "on": true, "head": "Dafydd Jones", "email": "dafydd@valleylaw.example",
+    "documents_to_bring": ["mortgage in principle", "photo ID", "proof of address"],
+    "documents_to_chase": ["source_of_funds"] },
+  { "key": "wills_probate", "on": true, "head": "Bethan Rowlands", "email": "bethan@valleylaw.example",
+    "documents_to_bring": ["a copy of the will", "the death certificate"],
+    "documents_to_chase": ["death_certificate", "will_copy"] },
+  { "key": "family", "on": false },
+  { "key": "employment", "on": false },
+  { "key": "personal_injury", "on": false },
+  { "key": "dispute_resolution", "on": false },
+  { "key": "farm_and_land", "label": "Farms & Land", "on": true,
+    "description": "agricultural land, farm tenancies, rights of way, boundary disputes over rural land",
+    "head": "Dafydd Jones", "email": "dafydd@valleylaw.example",
+    "documents_to_bring": ["title plan or deeds", "any tenancy agreement"],
+    "keywords": ["farm", "tenancy", "right of way", "boundary", "field"] }
+]

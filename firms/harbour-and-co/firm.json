@@ -1,0 +1,6 @@
+{
+  "name": "Harbour & Co Solicitors",
+  "practice_manager": { "name": "Helen Rees (Practice Manager)", "email": "helen.rees@harbour.example" },
+  "office_hours": { "open": "09:00", "close": "17:30", "days": ["Mon", "Tue", "Wed", "Thu", "Fri"] },
+  "on_call": { "name": "Owen Davies (on-call solicitor)", "phone": "07700 900999" }
+}

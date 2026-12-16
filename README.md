@@ -45,6 +45,10 @@ The prompt tells the agent the rules, but a prompt can be ignored. Each tool enf
 
 Every action goes into an audit trail, shown in the staff view.
 
+## One folder per firm
+
+Everything specific to a firm lives in its own folder in [`firms/`](firms/README.md): its people, practice areas, documents to ask for and chase, urgency phrases, email wording, office hours and on-call contact. The agent and its guardrails stay in code and are the same for every firm. Setting up a firm means copying a folder, filling it in and running `npm run check-firm -- <firm-id>`. Each file goes through the same checks as the Settings tab, so a mistake falls back to a safe default instead of weakening a guardrail. `FIRM_ID` picks the folder (default `harbour-and-co`, the demo firm).
+
 ## Welsh-language enquiries
 
 Enquirers can pick **Cymraeg** on the form, or just write in Welsh: the form notices and switches to Welsh by itself. From then on the client side is in Welsh: the follow-up questions, the 999 safety message, the thank-you message and every email. Emails go out in Welsh first with the English underneath, as is usual in Wales, and the "not legal advice" footer and duty solicitor line are added in both languages by code.

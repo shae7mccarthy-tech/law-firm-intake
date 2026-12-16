@@ -1,0 +1,6 @@
+[
+  { "key": "conveyancing", "on": true, "head": "Sam Head", "email": "not-an-email",
+    "documents_to_chase": ["source_of_funds", "passport_photo"] },
+  { "key": "family", "on": true, "head": "Alex Head", "email": "alex@broken.example",
+    "documents_to_bring": ["visit www.scam.example to upload"] }
+]

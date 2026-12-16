@@ -1,0 +1,5 @@
+Subject: Your enquiry
+
+Dear {first_name},
+
+Thank you for contacting {firm_name}. Unfortunately this isn't an area of law we cover, so we can't help on this occasion. The Law Society's Find a Solicitor service (solicitors.lawsociety.org.uk) can help you find a firm that does.
