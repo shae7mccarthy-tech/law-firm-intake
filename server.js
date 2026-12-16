@@ -20,6 +20,7 @@ if (fs.existsSync(envPath)) {
 const { default: triage } = await import("./api/triage.js");
 const { default: documents } = await import("./api/documents.js");
 const { default: pipeline } = await import("./api/pipeline.js");
+const { default: updates } = await import("./api/updates.js");
 const PORT = Number(process.env.PORT) || 3000;
 
 http
@@ -35,6 +36,12 @@ http
       for await (const chunk of req) raw += chunk;
       req.body = raw;
       return documents(req, res);
+    }
+    if (req.url === "/api/updates") {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      req.body = raw;
+      return updates(req, res);
     }
     if (req.url === "/api/pipeline") {
       let raw = "";
@@ -57,6 +64,7 @@ http
       "/firm-shared.js": () => [fs.readFileSync(path.join(root, "firm-shared.js")), "text/javascript"],
       "/firm-documents.js": () => [fs.readFileSync(path.join(root, "firm-documents.js")), "text/javascript"],
       "/firm-pipeline.js": () => [fs.readFileSync(path.join(root, "firm-pipeline.js")), "text/javascript"],
+      "/firm-updates.js": () => [fs.readFileSync(path.join(root, "firm-updates.js")), "text/javascript"],
     };
     if (pages[url]) {
       try {

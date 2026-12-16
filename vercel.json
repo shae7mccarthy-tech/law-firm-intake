@@ -12,6 +12,9 @@
     },
     "api/pipeline.js": {
       "maxDuration": 30
+    },
+    "api/updates.js": {
+      "maxDuration": 30
     }
   }
 }

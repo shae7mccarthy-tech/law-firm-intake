@@ -228,6 +228,7 @@
     <button class="tab" role="tab" data-view="inbox">Inbox <span class="n" id="nInbox">0</span></button>
     <button class="tab" role="tab" data-view="pipeline">Pipeline</button>
     <button class="tab" role="tab" data-view="documents">Documents</button>
+    <button class="tab" role="tab" data-view="updates">Updates</button>
     <button class="tab" role="tab" data-view="simulate">Simulate</button>
     <button class="tab" role="tab" data-view="connections">Connections <span class="n" id="nConn">0</span></button>
     <button class="tab" role="tab" data-view="settings">Settings</button>
@@ -283,6 +284,23 @@
         <li>Send a second automated "no" for the same document. A person calls instead.</li>
         <li>Answer a question or deal with a complaint. Any reply that isn't "I'll send it later" goes to the fee earner, and chasing stops.</li>
         <li>Pause for more than 14 days because a client asked, or keep chasing once everything is in.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="view" id="view-updates" hidden>
+    <p style="max-width:720px;margin:0 0 20px;color:var(--ink-2)">Clients chase because they don't know what is happening. The update agent sends every client a short, plain-English update when a step is done, and a weekly update even when there is no news, saying what the file is waiting for and when the firm last chased. When a client replies "any news?", it answers straight back. Questions go to the fee earner. A complaint is acknowledged the same day and put on the 8-week clock. Dates here are simulated.</p>
+    <div id="upMain"><div class="empty">Loading…</div></div>
+    <div class="dc-rules card">
+      <span class="eyebrow">Always on</span>
+      <h3 style="margin-top:8px">What the update agent can't do</h3>
+      <ul>
+        <li>Write its own words to a client. Every update is a fixed template, and "waiting for" comes from a fixed list.</li>
+        <li>Email a client more than once a day without being asked, at weekends or on bank holidays.</li>
+        <li>Promise dates, talk about costs or tell a client what to do.</li>
+        <li>Tell the client about a step the same moment it is ticked. It waits for the next morning, so a slip can be unticked.</li>
+        <li>Answer a question. It only answers "any news?", once a day; everything else goes to the fee earner.</li>
+        <li>Reply to what a complaint says, or close one. It acknowledges, logs and reminds; only the complaints handler records the final response.</li>
       </ul>
     </div>
   </section>
@@ -983,5 +1001,6 @@ loadFirm().then((data) => {
 </script>
 <script src="/firm-documents.js"></script>
 <script src="/firm-pipeline.js"></script>
+<script src="/firm-updates.js"></script>
 </body>
 </html>
