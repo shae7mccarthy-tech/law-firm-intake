@@ -1,0 +1,6 @@
+{
+  "name": "Broken Firm",
+  "practice_manager": { "name": "Pat Manager", "email": "pat@broken.example" },
+  "office_hours": { "open": "9am", "close": "17:30", "days": ["Mon", "Funday"] },
+  "on_call": { "name": "Nobody" }
+}

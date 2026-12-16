@@ -5,16 +5,20 @@
   ],
   "functions": {
     "api/triage.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "firms/**"
     },
     "api/documents.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "firms/**"
     },
     "api/pipeline.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "firms/**"
     },
     "api/updates.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "firms/**"
     }
   }
 }

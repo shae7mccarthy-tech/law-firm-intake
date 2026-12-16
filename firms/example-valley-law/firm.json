@@ -1,0 +1,6 @@
+{
+  "name": "Valley Law (example)",
+  "practice_manager": { "name": "Bethan Rowlands (Office Manager)", "email": "bethan@valleylaw.example" },
+  "office_hours": { "open": "08:30", "close": "17:00", "days": ["Mon", "Tue", "Wed", "Thu", "Fri"] },
+  "on_call": { "name": "Dafydd Jones (partner)", "phone": "07700 900123" }
+}

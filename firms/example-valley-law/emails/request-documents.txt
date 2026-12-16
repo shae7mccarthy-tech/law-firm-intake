@@ -1,0 +1,8 @@
+Subject: Before your consultation
+
+Dear {first_name},
+
+To help us make the most of your consultation, it would be useful to have the following to hand if you have them:
+{documents}
+
+Don't worry if you can't find everything.

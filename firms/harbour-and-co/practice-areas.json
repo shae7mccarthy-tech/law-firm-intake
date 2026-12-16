@@ -1,0 +1,20 @@
+[
+  { "key": "conveyancing", "on": true, "head": "Rhian Price", "email": "rhian.price@harbour.example",
+    "documents_to_bring": ["mortgage in principle", "photo ID", "proof of address", "memorandum of sale from the estate agent"],
+    "documents_to_chase": ["source_of_funds"] },
+  { "key": "family", "on": true, "head": "Owen Davies", "email": "owen.davies@harbour.example",
+    "documents_to_bring": ["marriage or civil partnership certificate", "any court papers", "details of the family home and mortgage"],
+    "documents_to_chase": ["marriage_certificate"] },
+  { "key": "wills_probate", "on": true, "head": "Catrin Lewis", "email": "catrin.lewis@harbour.example",
+    "documents_to_bring": ["a copy of the will", "the death certificate", "a list of known assets and debts"],
+    "documents_to_chase": ["death_certificate", "will_copy"] },
+  { "key": "employment", "on": true, "head": "Tom Hughes", "email": "tom.hughes@harbour.example",
+    "documents_to_bring": ["contract of employment", "dismissal letter or email", "last three months' payslips", "the grievance and any replies"],
+    "documents_to_chase": ["employment_contract"] },
+  { "key": "personal_injury", "on": true, "head": "Sian Morgan", "email": "sian.morgan@harbour.example",
+    "documents_to_bring": ["details and photos of the accident", "GP or hospital notes", "receipts for any losses"],
+    "documents_to_chase": ["signed_cfa"] },
+  { "key": "dispute_resolution", "on": true, "head": "Gareth Evans", "email": "gareth.evans@harbour.example",
+    "documents_to_bring": ["the claim form and all court papers", "the contract or order", "invoices and correspondence with the other side"],
+    "documents_to_chase": ["court_papers"] }
+]

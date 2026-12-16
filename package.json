@@ -13,7 +13,8 @@
     "eval:mock": "node evals/run.js --mock",
     "eval:agent": "node evals/run-agent.js",
     "eval:agent:mock": "node evals/run-agent.js --mock",
-    "test": "node --test evals/guardrails.test.js tests/settings.test.js tests/integrations.test.js tests/crm.test.js tests/followup.test.js tests/documents.test.js tests/language.test.js tests/after-hours.test.js tests/privacy.test.js tests/updates.test.js"
+    "test": "node --test evals/guardrails.test.js tests/settings.test.js tests/integrations.test.js tests/crm.test.js tests/followup.test.js tests/documents.test.js tests/language.test.js tests/after-hours.test.js tests/privacy.test.js tests/updates.test.js tests/firm-folder.test.js",
+    "check-firm": "node scripts/check-firm.js"
   },
   "author": "Shae McCarthy",
   "license": "MIT"
