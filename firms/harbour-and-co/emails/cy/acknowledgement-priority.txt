@@ -1,0 +1,5 @@
+Subject: Eich ymholiad: byddwn yn cysylltu â chi cyn bo hir
+
+Annwyl {first_name},
+
+Diolch am gysylltu â {firm_name}. Rydym wedi nodi bod eich ymholiad yn flaenoriaeth a bydd rhywun yn cysylltu â chi cyn gynted â phosibl, heddiw os gallwn ni.

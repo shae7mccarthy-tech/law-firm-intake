@@ -8,12 +8,27 @@ process.env.DEMO_MODE = "1";
 const { loadFirm, parseEmailFile, FIRMS_DIR } = await import("../lib/firm.js");
 const { cleanSettings, defaultSettings, firmWarnings, renderTemplate } = await import("../lib/settings.js");
 const { chaseLists, firmChaseWarnings } = await import("../lib/documents.js");
+const { welshWording, firmWelshWarnings, CY_TEMPLATES } = await import("../lib/language.js");
+const { progressWording, firmProgressWarnings } = await import("../lib/updates.js");
+const { complaintsSetup, firmComplaintsWarnings, LIMITS: COMPLAINT_LIMITS } = await import("../lib/complaints.js");
+
+// Every problem a folder can have, from every module that reads it.
+const allWarnings = (f) => [
+  ...f.warnings, ...chaseLists(f.chase).warnings, ...cleanSettings(f.settings).warnings,
+  ...welshWording(f.welsh).warnings, ...progressWording(f.progressUpdates).warnings, ...complaintsSetup(f.complaints).warnings,
+];
 
 const FIXTURES = new URL("./fixtures/firms/", import.meta.url);
 
 test("the demo firm's folder loads with no problems", () => {
   assert.deepEqual(firmWarnings, []);
   assert.deepEqual(firmChaseWarnings, []);
+  assert.deepEqual(firmWelshWarnings, []);
+  assert.deepEqual(firmProgressWarnings, []);
+  assert.deepEqual(firmComplaintsWarnings, []);
+  assert.equal(COMPLAINT_LIMITS.final_response_days, 56);
+  assert.deepEqual(COMPLAINT_LIMITS.reminder_days, [14, 28, 42, 49]);
+  assert.match(CY_TEMPLATES.booking_confirmation.body, /Annwyl \{first_name\}/);
   const s = defaultSettings();
   assert.equal(s.firm_name, "Harbour & Co Solicitors");
   assert.equal(s.practice_areas.find((a) => a.key === "conveyancing").head, "Rhian Price");
@@ -23,11 +38,7 @@ test("every folder in firms/ loads and passes every check", () => {
   const ids = readdirSync(FIRMS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   assert.ok(ids.length >= 2);
   for (const id of ids) {
-    const f = loadFirm(id);
-    assert.deepEqual(f.warnings, [], id);
-    assert.deepEqual(chaseLists(f.chase).warnings, [], id);
-    const { warnings } = cleanSettings(f.settings);
-    assert.deepEqual(warnings, [], id);
+    assert.deepEqual(allWarnings(loadFirm(id)), [], id);
   }
 });
 
@@ -42,6 +53,35 @@ test("a second firm gets its own areas, wording and urgency without any code cha
   assert.match(ack.text, /We're a small team/);
   // The fixed footer is still added by code, whatever the firm's wording says.
   assert.match(ack.text, /not legal advice/);
+});
+
+test("a second firm can set its own Welsh, progress-update and complaints details", () => {
+  const f = loadFirm("example-valley-law");
+  assert.equal(welshWording(f.welsh).area_labels.farm_and_land, "Ffermydd a Thir");
+  const p = progressWording(f.progressUpdates);
+  assert.equal(p.schedule.no_news_after, 7);
+  assert.equal(p.schedule.max_client_emails, 40); // fixed, a folder can't raise it
+  assert.match(p.stages.conveyancing.find((x) => x.key === "completed").next, /deeds pack/);
+  assert.equal(p.stages.conveyancing.length, 10); // stages reworded, never added or removed
+  const c = complaintsSetup(f.complaints);
+  assert.equal(c.limits.final_response_days, 28);
+  assert.deepEqual(c.limits.reminder_days, [7, 14, 21]);
+  assert.equal(c.handler.name, "Dafydd Jones (partner and COLP)");
+});
+
+test("folder wording can't add links or stretch the complaints deadline past 8 weeks", () => {
+  const w = welshWording({ area_labels: { family: "gweler www.example.com" }, templates: { acknowledgement_standard: { subject: "Helo", body: "Annwyl {first_name}, ewch i https://evil.example nawr os gwelwch yn dda." } } });
+  assert.equal(w.area_labels.family, "Cyfraith Teulu");
+  assert.doesNotMatch(w.templates.acknowledgement_standard.body, /evil/);
+  assert.equal(w.warnings.length, 2);
+  const p = progressWording({ conveyancing: { stages: { exchanged: { next: "Email us at help@firm.example" }, made_up: { next: "x" } }, waiting: { lender: "" } }, criminal: {}, no_news_after_days: 30 });
+  assert.doesNotMatch(JSON.stringify(p.stages), /help@/);
+  assert.equal(p.schedule.no_news_after, 5);
+  assert.equal(p.warnings.length, 5);
+  const c = complaintsSetup({ final_response_days: 90, handler: { name: "Bob" } });
+  assert.equal(c.limits.final_response_days, 56);
+  assert.equal(c.handler, null);
+  assert.equal(c.warnings.length, 2);
 });
 
 test("a firm's folder can't drop ID and proof of address from document chasing", () => {

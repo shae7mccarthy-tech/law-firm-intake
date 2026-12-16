@@ -11,12 +11,12 @@ process.env.FIRM_ID = id;
 
 let mods;
 try {
-  mods = await Promise.all([import("../lib/settings.js"), import("../lib/documents.js"), import("../lib/firm.js")]);
+  mods = await Promise.all([import("../lib/settings.js"), import("../lib/documents.js"), import("../lib/firm.js"), import("../lib/language.js"), import("../lib/updates.js"), import("../lib/complaints.js")]);
 } catch (e) {
   console.error(`\n✗ ${e.message}\n`);
   process.exit(1);
 }
-const [{ defaultSettings, firmWarnings, enabledAreas }, { itemsFor, ITEMS, firmChaseWarnings }, { FIRM }] = mods;
+const [{ defaultSettings, firmWarnings, enabledAreas }, { itemsFor, ITEMS, firmChaseWarnings }, { FIRM }, { firmWelshWarnings, CY_AREA_LABELS }, { firmProgressWarnings, SCHEDULE }, { firmComplaintsWarnings, LIMITS }] = mods;
 const s = defaultSettings();
 const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -32,9 +32,14 @@ for (const a of s.practice_areas) {
 }
 console.log(`\nUrgent phrases: ${s.urgency.urgent_phrases.length ? s.urgency.urgent_phrases.join(", ") : "none"}`);
 console.log(`Conflict records (demo): ${FIRM.conflictRecords.length}`);
+const complaintsBy = FIRM.complaints?.handler?.name && !firmComplaintsWarnings.some((w) => /handler/.test(w)) ? FIRM.complaints.handler.name : `${s.supervisor.name} (practice manager)`;
+console.log(`Complaints: handled by ${complaintsBy}, final response within ${LIMITS.final_response_days} days`);
+console.log(`Progress updates: a "no news" update after ${SCHEDULE.no_news_after} working days`);
+const noWelsh = enabledAreas(s).filter((a) => !CY_AREA_LABELS[a.key]).map((a) => a.label);
+if (noWelsh.length) console.log(`Welsh: no Welsh name for ${noWelsh.join(", ")} (Welsh emails will use the English name)`);
 console.log(`Areas switched on: ${enabledAreas(s).length}`);
 
-const problems = [...firmWarnings, ...firmChaseWarnings];
+const problems = [...firmWarnings, ...firmChaseWarnings, ...firmWelshWarnings, ...firmProgressWarnings, ...firmComplaintsWarnings];
 if (problems.length) {
   console.log(`\n✗ ${problems.length} problem${problems.length === 1 ? "" : "s"}:`);
   for (const p of problems) console.log(`  - ${p}`);
