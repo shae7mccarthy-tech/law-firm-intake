@@ -57,6 +57,16 @@ Staff always work in English. The fee-earner note, alerts and escalations are in
 
 Detection is a word check in `lib/language.js` (it ignores Welsh place and people names in English enquiries). The Welsh wording was written without a native speaker: **have a fluent Welsh speaker check `lib/language.js` and the form text in `index.html` before real clients see it.** Firms can edit the English email wording in Settings. Each firm's Welsh email wording and Welsh names for its areas and documents live in its folder (`firms/<firm-id>/emails/cy/` and `welsh.json`).
 
+## Taking real enquiries
+
+Everything above runs as a public demo. For a real firm, set `LIVE_MODE=1` and follow [docs/going-live.md](docs/going-live.md). It covers three channels:
+
+- **The form on the firm's own website.** Two lines of HTML (`embed.js`) put the enquiry form in a frame on the firm's site. The client only sees the follow-up questions, the 999 message and a thank-you. The note, urgency reasons and conflict results stay on the server.
+- **The firm's enquiries inbox.** An Outlook or Gmail rule sends a copy of each email to Postmark or Resend, which posts it to `/api/inbound-email`. Out-of-office replies, bounces, newsletters, replies to existing conversations and the firm's own mail are left alone, so the system can't answer itself in a loop. A new enquiry gets the same triage, note, conflict check and acknowledgement as the form.
+- **Real client emails** through Resend or Postmark, with replies going to the firm's inbox. `EMAIL_REDIRECT_TO` sends everything to a test address for a pilot. In live mode nothing is sent at all until that, or `EMAIL_GO_LIVE=1`, is set.
+
+In live mode nothing is booked yet, because no diary connector writes to a real diary. Staff get a copy of every enquiry with the note, and they book the call themselves. `npm test` includes 13 tests for these channels.
+
 ## The back office: a simulated firm
 
 [`/firm.html`](firm.html) is the firm's side of the system:
@@ -204,7 +214,7 @@ Without an API key it runs in **demo mode**, using the keyword baseline so you c
 ## Deploy
 
 1. Push to GitHub and import the repo into [Vercel](https://vercel.com). No build settings are needed.
-2. Add `ANTHROPIC_API_KEY`, `MODEL`, `FIRM_NAME`, and optionally `SHEET_WEBHOOK_URL`, `SHEET_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM` as environment variables.
+2. Add `ANTHROPIC_API_KEY`, `MODEL`, `FIRM_NAME`, and optionally `SHEET_WEBHOOK_URL`, `SHEET_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM` as environment variables. For a real firm, see [docs/going-live.md](docs/going-live.md).
 3. For the Google Sheet, follow the steps at the top of `sheets/apps-script.gs`. If you set up the sheet before the agent was added, redeploy the script: it now also writes the status, booking and agent note.
 
 ## Limitations and what a real deployment would need
@@ -212,14 +222,14 @@ Without an API key it runs in **demo mode**, using the keyword baseline so you c
 - **Data protection.** Enquiries contain personal and sometimes special category data, and they're sent to an AI provider. A real firm would need a data processing agreement with the provider, an updated privacy notice, a retention policy and a DPIA.
 - **SRA obligations.** The firm stays responsible for client care and supervision. The note is a starting point for a fee earner, not a substitute for one. Limitation dates are flagged *to verify*, never calculated as fact.
 - **Conflict checks.** The agent screens against a small fictional list in `lib/firm.js`. A real firm would connect its case management system, and a person still confirms any hit, as the agent escalates rather than deciding.
-- **Demo adapters.** The diary (`lib/calendar.js`) is each visitor's simulated diary, kept in their browser. Emails are simulated unless `RESEND_API_KEY` is set. Both are built to be swapped for Google Calendar / Cal.com and the firm's own email without changing the agent.
+- **Demo adapters.** The diary (`lib/calendar.js`) is each visitor's simulated diary, kept in their browser. Emails are simulated unless `RESEND_API_KEY` or `POSTMARK_SERVER_TOKEN` is set. Both are built to be swapped for Google Calendar / Cal.com and the firm's own email without changing the agent.
 - **Bank holidays** are a fixed list for England and Wales up to the end of 2027, taken from GOV.UK. A real deployment would read GOV.UK's feed.
 - **Abuse.** There is a basic per-IP rate limit, but it lives in memory, so it resets whenever the server restarts. A live deployment would need a persistent limit (e.g. Redis) and a CAPTCHA.
 
 ## Next steps
 
 - Connect the diary to Google Calendar or Cal.com, and the conflict check and matters to Clio
-- Trigger the agent from the firm's enquiries inbox as well as the web form
+- Store enquiries server-side so duplicate checks survive restarts, then connect a real diary so live mode can book
 - Run the document agent on a real schedule against stored files, with a real document reader for the checks
 - Send a morning summary to each department
 - Store runs in a database so each enquiry has a persistent history

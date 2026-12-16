@@ -19,6 +19,12 @@
 // from the browser. "diary" is the visitor's own simulated diary (see lib/calendar.js).
 // "language" (optional, "en" or "cy") is the language the visitor picked on the form. A visitor
 // who writes in Welsh is treated as Welsh-speaking even without it (lib/language.js).
+//
+// Live mode (LIVE_MODE=1, see lib/live.js) is for a real firm's website, through the embedded
+// form (embed.html). Then "assess" only returns what the client needs to carry on, "submit"
+// ignores everything the browser sends except the client's own words and contact details,
+// and both "submit" and "simulate"-style staff detail never reach the browser. Every "submit"
+// response has "result": just what the thank-you message needs.
 // Works as a Vercel serverless function and with the local server.js.
 
 import { assessEnquiry, summariseEnquiry, isDemoMode } from "../lib/triage.js";
@@ -28,6 +34,9 @@ import { diaryWindow } from "../lib/calendar.js";
 import { FIRM } from "../lib/firm.js";
 import { officeStatus, receivedAt, missedCallText, OFFICE_HOURS, ON_CALL } from "../lib/hours.js";
 import { connectorList, importBusyTimes, syncToFirmSystems, CONNECTORS } from "../lib/integrations.js";
+import { isLiveMode, clientAssessment, clientResult } from "../lib/live.js";
+import { processEnquiry } from "../lib/intake.js";
+import { isEmailAddress } from "../lib/notify.js";
 import { cleanSettings, defaultSettings, previewTemplates, enabledAreas, PLACEHOLDERS, TEMPLATE_RULES, TEMPLATE_NAMES, FOOTER, POLICE_STATION_LINE, LIMITS } from "../lib/settings.js";
 
 const MAX_ENQUIRY = 4000;
@@ -60,6 +69,9 @@ export default async function handler(req, res) {
     return send(res, 400, { error: "Invalid JSON" });
   }
   body = body || {};
+  const live = isLiveMode();
+  // Live: the firm's folder is the only source of settings. Nothing from the browser.
+  if (live) { delete body.settings; delete body.diary; delete body.integrations; delete body.received_at; delete body.channel; }
   const { settings, warnings } = cleanSettings(body.settings);
 
   // Firm details for the back-office view. Cheap and uses no AI, so not rate limited.
@@ -70,8 +82,10 @@ export default async function handler(req, res) {
         departments: Object.fromEntries(enabledAreas(settings).map((a) => [a.key, { label: a.label, head: a.head }])),
         areas: Object.fromEntries(settings.practice_areas.map((a) => [a.key, a.label])),
         supervisor: settings.supervisor.name,
-        conflict_records: FIRM.conflictRecords,
+        // The demo shows its fictional conflict list. A live firm's is its client list: never.
+        ...(live ? {} : { conflict_records: FIRM.conflictRecords }),
       },
+      live,
       window: diaryWindow(),
       demo: isDemoMode(),
     });
@@ -111,6 +125,14 @@ export default async function handler(req, res) {
     return send(res, 200, { connectors: connectorList(), busy: id ? importBusyTimes(id, diaryWindow()) : undefined });
   }
 
+  if (live && body.action === "simulate") return send(res, 400, { error: "Not available on a live deployment." });
+
+  // Spam trap: the embedded form has a hidden "website" field that people never see or fill in.
+  // Bots do. Pretend it worked and do nothing.
+  if (body.action === "submit" && String(body.website || "").trim()) {
+    return send(res, 200, { result: null, received: true });
+  }
+
   if (rateLimited(req)) {
     return send(res, 429, { error: "Too many enquiries from this connection. Please try again later or call the office." });
   }
@@ -134,7 +156,17 @@ export default async function handler(req, res) {
   try {
     if (body.action === "assess") {
       const assessment = await assessEnquiry(enquiry, { settings, language });
-      return send(res, 200, { assessment, demo: isDemoMode() });
+      return send(res, 200, { assessment: live ? clientAssessment(assessment) : assessment, demo: isDemoMode() });
+    }
+
+    if (live && body.action === "submit") {
+      if (!contact.name.trim() || !isEmailAddress(contact.email)) {
+        return send(res, 400, { error: "Please give your name and a valid email address." });
+      }
+      // Triage runs again here, on the server, rather than trusting the browser's copy.
+      const out = await processEnquiry({ enquiry, answers, contact, language, channel: "web", deadline: started + TIME_BUDGET_MS });
+      if (!out.ok) return send(res, 200, { result: null, received: true });
+      return send(res, 200, { result: clientResult(out.summary, out.agent, out.settings), demo: isDemoMode() });
     }
 
     if (body.action === "submit" || body.action === "simulate") {
@@ -160,7 +192,7 @@ export default async function handler(req, res) {
         console.error("Sync failed:", err);
         agent.sync = [];
       }
-      return send(res, 200, { assessment: body.action === "simulate" ? assessment : undefined, summary, agent, demo: isDemoMode() });
+      return send(res, 200, { assessment: body.action === "simulate" ? assessment : undefined, summary, agent, result: clientResult(summary, agent, settings), demo: isDemoMode() });
     }
 
     return send(res, 400, { error: "Unknown action" });
