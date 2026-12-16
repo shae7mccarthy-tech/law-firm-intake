@@ -23,8 +23,35 @@ const { default: pipeline } = await import("./api/pipeline.js");
 const { default: updates } = await import("./api/updates.js");
 const PORT = Number(process.env.PORT) || 3000;
 
-http
+// Live mode (DATABASE_URL set): staff login, the database and the scheduled agents. See
+// lib/live.js. Without DATABASE_URL none of this loads and the demo runs exactly as before.
+const live = process.env.DATABASE_URL ? await import("./lib/live.js") : null;
+const livePages = {
+  login: () => fs.readFileSync(path.join(root, "login.html"), "utf8"),
+  firm: () => fs.readFileSync(path.join(root, "firm.html"), "utf8"),
+  index: () => fs.readFileSync(path.join(root, "index.html"), "utf8"),
+};
+
+// On a long-running server (not Vercel) the agents' schedule runs here, once a minute. On
+// Vercel, Vercel Cron calls /api/cron instead (vercel.json).
+if (live && !process.env.VERCEL && process.env.SCHEDULER !== "off") {
+  const { runDue } = await import("./lib/scheduler.js");
+  const tick = () => runDue().catch((err) => console.error("Scheduler:", err));
+  setTimeout(tick, 5_000);
+  setInterval(tick, 60_000).unref();
+}
+
+export const server = http
   .createServer(async (req, res) => {
+    if (live) {
+      try {
+        if (await live.handle(req, res, { readFile: (name) => livePages[name]() })) return;
+      } catch (err) {
+        console.error("Live mode:", err);
+        if (!res.headersSent) { res.statusCode = 500; res.setHeader("Content-Type", "application/json"); }
+        return res.end(JSON.stringify({ error: "Sorry, something went wrong." }));
+      }
+    }
     if (req.url === "/api/triage") {
       let raw = "";
       for await (const chunk of req) raw += chunk;
@@ -82,5 +109,5 @@ http
   })
   .listen(PORT, () => {
     const mode = process.env.ANTHROPIC_API_KEY ? "live AI" : "DEMO MODE (no API key)";
-    console.log(`Intake demo running at http://localhost:${PORT}  [${mode}]`);
+    console.log(`Intake ${live ? "LIVE (database, staff login)" : "demo"} running at http://localhost:${PORT}  [${mode}]`);
   });

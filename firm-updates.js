@@ -15,10 +15,10 @@
   let busy = false, playing = false, stopPlay = false;
 
   const blank = (today) => ({ today, files: [], complaints: [], nextId: 1, nextComplaint: 1, scripts: {} });
-  const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.files)) return { complaints: [], ...s }; } catch {} return null; };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  const load = () => { try { const s = JSON.parse(FirmStorage.getItem(KEY)); if (s && Array.isArray(s.files)) return { complaints: [], ...s }; } catch {} return null; };
+  const save = () => { try { FirmStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
   const origReset = FirmStore.reset;
-  FirmStore.reset = () => { origReset(); try { localStorage.removeItem(KEY); } catch {} if (cat) { st = blank(cat.today); render(); } };
+  FirmStore.reset = () => { origReset(); try { FirmStorage.removeItem(KEY); } catch {} if (cat) { st = blank(cat.today); render(); } };
 
   async function api(payload) {
     const settings = FirmSettings.load();
@@ -276,7 +276,7 @@
     const off = busy || playing ? "disabled" : "";
     $u("upMain").innerHTML = `
       <div class="dc-bar">
-        <div><span class="eyebrow">Simulated date</span><div class="dc-date">${esc(fmt(st.today, { weekday: "long", day: "numeric", month: "long" }))}</div></div>
+        <div><span class="eyebrow">${LIVE ? "Today" : "Simulated date"}</span><div class="dc-date">${esc(fmt(st.today, { weekday: "long", day: "numeric", month: "long" }))}</div></div>
         <div class="dc-btns">
           ${playing ? `<button class="btn secondary" id="upStop">Pause</button>` : `<button class="btn" id="upPlay" ${off}>▶ ${st.files.length ? "Play the next two weeks" : "Play the demo: three files, six weeks"}</button>`}
           <button class="btn secondary" id="upNext" ${off || (!st.files.length ? "disabled" : "")}>Next day →</button>
@@ -336,6 +336,7 @@
     try {
       cat = await api({ action: "catalogue" });
       st = load() || blank(cat.today);
+      if (LIVE) st.today = cat.today; // live: the real date; the agent runs each morning on the server
       const wait = () => (firm ? render() : setTimeout(wait, 100));
       wait();
     } catch (err) {

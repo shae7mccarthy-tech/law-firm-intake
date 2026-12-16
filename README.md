@@ -188,6 +188,28 @@ The baseline handles clean enquiries but none of the messy ones. The model gets 
 
 A perfect score on 26 cases doesn't prove the system is perfect. It shows the test set is too small and too easy. The next step is a larger set of real, anonymised enquiries from a pilot firm, weighted towards borderline cases.
 
+## Live mode: a database, staff login and scheduled agents
+
+Everything above is the public demo, where each visitor's firm lives in their own browser. Setting `DATABASE_URL` switches a deployment into **live mode** for a pilot firm (`lib/live.js`). The demo is unchanged when it isn't set.
+
+- **Database.** Postgres, through the `pg` driver (the project's only dependency, loaded only in live mode). Use one hosted in London, e.g. Neon or Supabase in `eu-west-2`, next to the Vercel region (`lhr1`). Stored data stays there, but enquiries are still sent to Claude for triage, which is processed outside the UK, so the privacy notice must not say the data stays in the UK. The back office's sections (diary and matters, settings, connections, document files, pipeline, progress updates) are each stored as one versioned JSON document per firm, the same shapes the browser kept, so the pages and the agents' rules didn't need rewriting. A save made from a stale copy is refused and the page asks the person to refresh, so nobody's work, and no scheduled run, is silently overwritten.
+- **Staff login with two-factor.** `/firm` needs a login (scrypt-hashed password plus a code from an authenticator app, set up at first login; a code can't be reused). Sessions are HttpOnly cookies, only a hash of each token is stored, and requests from other sites are refused. Eight wrong attempts for one email, or thirty from one address, lock that out for 15 minutes (counted in the database, so it survives restarts). Logins are managed from the command line: `npm run staff -- add <email> "<name>"` prints a one-off password; also `list`, `reset`, `reset-2fa`, `disable`, `enable`, `audit` and `runs`.
+- **Audit log.** Logins, failed logins, two-factor set-up, every save (section and version, not contents), every agent action from the back office, every recorded enquiry, scheduled deletions and failed runs.
+- **Scheduled agents** (`lib/scheduler.js`). The document chasing agent and the progress-update agent (with complaint deadlines) run each working morning from 09:00 UK time, and the follow-up agent every 15 minutes, adding new booked or call-back enquiries to the pipeline itself. They run against the stored data whether or not anyone has the back office open, and each run is claimed in the database first, so it never runs twice. On Vercel, Vercel Cron calls `/api/cron` (needs `CRON_SECRET`); on any always-on server the same runs happen from a one-minute timer in `server.js`.
+- **Automatic deletion.** Each day, enquiries from people who never became clients are deleted 90 days after they came in (`RETENTION_DAYS`), with their diary entry, emails and pipeline lead. Anyone with a document chasing file, progress updates or an instructed lead is a client and is kept; so is anyone whose follow-up is still open.
+- **The public form** still needs no login, but in live mode it only gets back what the thank-you message needs. The fee-earner note, conflict check and agent trail are saved for staff, never sent to the browser. Settings, connections and the diary are read from the database, not from what a browser sends, the agents use the real date, and the phone demo, the "Simulate" tab and the demo's play buttons are switched off so made-up enquiries can't reach real data. The Google Sheet webhook is off in live mode (`SHEET_IN_LIVE=1` turns it back on).
+
+### Setting up a pilot
+
+1. Create a Postgres database in a London region and copy its connection string.
+2. In Vercel, add `DATABASE_URL`, `CRON_SECRET` (any long random string), `FIRM_ID` and the usual variables, then redeploy. Tables are created on first use.
+3. From your own computer, with the same `DATABASE_URL` in `.env`: `npm install`, then `npm run staff -- add name@firm.co.uk "Their Name" admin` for each person.
+4. They log in at `/login` and set up their authenticator app.
+
+`vercel.json` runs the scheduler once a day at 09:00 UTC, the most Vercel's Hobby plan allows. On Pro, change the schedule to `*/15 * * * *` so follow-up runs every 15 minutes (the runs themselves keep to office hours). The tests for live mode need a Postgres: `TEST_DATABASE_URL=postgres://... npm test` (without it they're skipped).
+
+Still to do before a pilot: a CAPTCHA on the public form, a page for staff to change their own password, real email sending from the scheduled agents (they still write to the Inbox only), and a privacy notice and DPIA that reflect the above.
+
 ## Run it locally
 
 ```bash
@@ -214,15 +236,14 @@ Without an API key it runs in **demo mode**, using the keyword baseline so you c
 - **Conflict checks.** The agent screens against a small fictional list in `lib/firm.js`. A real firm would connect its case management system, and a person still confirms any hit, as the agent escalates rather than deciding.
 - **Demo adapters.** The diary (`lib/calendar.js`) is each visitor's simulated diary, kept in their browser. Emails are simulated unless `RESEND_API_KEY` is set. Both are built to be swapped for Google Calendar / Cal.com and the firm's own email without changing the agent.
 - **Bank holidays** are a fixed list for England and Wales up to the end of 2027, taken from GOV.UK. A real deployment would read GOV.UK's feed.
-- **Abuse.** There is a basic per-IP rate limit, but it lives in memory, so it resets whenever the server restarts. A live deployment would need a persistent limit (e.g. Redis) and a CAPTCHA.
+- **Abuse.** The demo's per-IP rate limit lives in memory, so it resets whenever the server restarts. Live mode adds one kept in the database; a CAPTCHA is still to do.
 
 ## Next steps
 
 - Connect the diary to Google Calendar or Cal.com, and the conflict check and matters to Clio
 - Trigger the agent from the firm's enquiries inbox as well as the web form
-- Run the document agent on a real schedule against stored files, with a real document reader for the checks
+- A real document reader for the document checks
 - Send a morning summary to each department
-- Store runs in a database so each enquiry has a persistent history
 - Grow both eval sets using real (anonymised) enquiries from a pilot firm
 
 ---

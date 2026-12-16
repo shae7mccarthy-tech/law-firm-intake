@@ -19,6 +19,28 @@
     "api/updates.js": {
       "maxDuration": 30,
       "includeFiles": "firms/**"
+    },
+    "api/auth.js": {
+      "maxDuration": 15,
+      "includeFiles": "firms/**"
+    },
+    "api/state.js": {
+      "maxDuration": 15,
+      "includeFiles": "firms/**"
+    },
+    "api/cron.js": {
+      "maxDuration": 60,
+      "includeFiles": "firms/**"
+    },
+    "api/health.js": {
+      "maxDuration": 10,
+      "includeFiles": "firms/**"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron",
+      "schedule": "0 9 * * *"
+    }
+  ]
 }

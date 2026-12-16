@@ -20,6 +20,7 @@ import { cleanSettings } from "../lib/settings.js";
 import { isDemoMode } from "../lib/triage.js";
 import { crmDocumentUpdate } from "../lib/integrations.js";
 import { catalogue, cleanFile, openFile, runDay, receiveDocument, classifyReply, applyReply, staffAction, todayInLondon, addDays } from "../lib/documents.js";
+import { withLive } from "../lib/live-gate.js";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -35,7 +36,9 @@ function rateLimited(req) {
   return recent.length > RATE_LIMIT;
 }
 
-export default async function handler(req, res) {
+export default withLive(handler);
+
+async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST" });
   let body = req.body;
   try {
