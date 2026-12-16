@@ -3,6 +3,119 @@
 // firm: their own diary, matters and inbox. The diary is sent with each enquiry so the
 // agent books around what's already there.
 
+// ---------- where the firm's data is kept ----------
+// Demo: this browser's localStorage. Live deployment (the server sets window.__LIVE__ after a
+// staff login): the firm's database. The page reads and writes the same keys either way; in
+// live mode each write is saved to the server with the version it was loaded at, so a change
+// made meanwhile by someone else or by a scheduled agent is never silently overwritten.
+const LIVE = (typeof window !== "undefined" && window.__LIVE__) || null;
+const FirmStorage = LIVE ? liveStorage(LIVE) : {
+  getItem: (k) => localStorage.getItem(k),
+  setItem: (k, v) => localStorage.setItem(k, v),
+  removeItem: (k) => localStorage.removeItem(k),
+};
+
+function liveStorage(live) {
+  const section = Object.fromEntries(Object.entries(live.keys).map(([name, key]) => [key, name]));
+  const cache = {}, version = {}, timers = {}, inFlight = {};
+  let blocked = false;
+  for (const [name, key] of Object.entries(live.keys)) {
+    const s = live.state[name] || { data: null, version: 0 };
+    if (s.data != null) cache[key] = JSON.stringify(s.data);
+    version[name] = s.version || 0;
+  }
+  const pending = () => Object.keys(timers).length + Object.keys(inFlight).length > 0;
+
+  function banner(text, button = "Refresh") {
+    let b = document.getElementById("liveBanner");
+    if (!b) {
+      b = document.createElement("div");
+      b.id = "liveBanner";
+      b.setAttribute("role", "status");
+      b.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;display:flex;gap:12px;align-items:center;max-width:92vw;padding:12px 16px;border-radius:6px;background:#171a18;color:#fff;font:14px/1.4 var(--sans,sans-serif);box-shadow:0 6px 24px rgba(0,0,0,.25)";
+      document.body.appendChild(b);
+    }
+    b.innerHTML = `<span>${esc(text)}</span><button type="button" style="font:600 13px/1 var(--sans,sans-serif);padding:8px 12px;border:0;border-radius:4px;background:#fff;color:#171a18;cursor:pointer">${esc(button)}</button>`;
+    b.querySelector("button").onclick = () => location.reload();
+  }
+
+  async function save(name, key) {
+    delete timers[name];
+    if (blocked) return;
+    if (inFlight[name]) { timers[name] = setTimeout(() => save(name, key), 300); return; }
+    inFlight[name] = true;
+    const data = cache[key] == null ? null : JSON.parse(cache[key]);
+    try {
+      const res = await fetch("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "put", key: name, data, version: version[name] }) });
+      const out = await res.json().catch(() => ({}));
+      if (res.ok) version[name] = out.version;
+      else if (res.status === 401) { blocked = true; banner("You've been logged out, so that change wasn't saved. Log in again to carry on.", "Log in"); document.querySelector("#liveBanner button").onclick = () => location.assign("/login"); }
+      else if (res.status === 409) { blocked = true; banner("This was changed meanwhile by a colleague or a scheduled agent, so your last change wasn't saved. Refresh to see the latest, then make it again."); }
+      else banner(out.error || "Couldn't save your last change. Refresh and try again.");
+    } catch {
+      banner("Couldn't reach the server, so your last change may not be saved. Check your connection and refresh.");
+    } finally {
+      delete inFlight[name];
+    }
+  }
+
+  // Check now and then for changes made elsewhere (new enquiries, the scheduled agents).
+  setInterval(async () => {
+    if (blocked || pending() || document.hidden) return;
+    try {
+      const res = await fetch("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "versions" }) });
+      if (res.status === 401) { blocked = true; banner("Your session has ended. Log in again to carry on.", "Log in"); document.querySelector("#liveBanner button").onclick = () => location.assign("/login"); return; }
+      const { versions } = await res.json();
+      if (Object.keys(versions || {}).some((n) => versions[n] > (version[n] || 0))) banner("New activity: an enquiry came in or a scheduled agent ran. Refresh to see it.");
+    } catch {}
+  }, 60_000);
+  addEventListener("beforeunload", (e) => { if (pending()) { e.preventDefault(); e.returnValue = ""; } });
+
+  const schedule = (key) => {
+    const name = section[key];
+    if (!name) return;
+    clearTimeout(timers[name]);
+    timers[name] = setTimeout(() => save(name, key), 400);
+  };
+  return {
+    getItem: (k) => (k in cache ? cache[k] : null),
+    setItem: (k, v) => { v = String(v); if (cache[k] === v) return; cache[k] = v; schedule(k); },
+    removeItem: (k) => { if (!(k in cache)) return; delete cache[k]; schedule(k); },
+  };
+}
+
+// The real UK time as "YYYY-MM-DDTHH:MM", for the live system's clocks.
+function londonNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+// Live mode: hide the demo's simulation controls, and show who is logged in.
+if (LIVE && typeof document !== "undefined") {
+  const st = document.createElement("style");
+  st.textContent = `[data-view="simulate"], #resetFirm, #dcPlay, #dcStop, #dcNext, #dcDemo, #dcReset, #plPlay, #plStop, #plNext, #plDay, #plReset, #upPlay, #upStop, #upNext, #upReset,
+    a.navlink[href^="/phone"], .dc-bar .simbar, #demoBanner, .live-hide { display: none !important; }`;
+  document.head.appendChild(st);
+  document.addEventListener("DOMContentLoaded", () => {
+    const intro = document.querySelector(".intro");
+    if (intro) {
+      intro.querySelector(".eyebrow").textContent = "Back office";
+      intro.querySelector("h2").textContent = "The firm's enquiries, diary and follow-up.";
+      intro.querySelector("p").textContent = "Every enquiry from the website lands here: bookings in the diary, a matter in the register, and every email the agents wrote. The document chasing, progress update and follow-up agents run on their own each working day.";
+    }
+    const nav = document.querySelector("header nav");
+    if (!nav) return;
+    const who = document.createElement("span");
+    who.style.cssText = "display:flex;gap:8px;align-items:center;font-size:13px";
+    who.innerHTML = `<span>${esc(LIVE.staff.name)}</span><button type="button" class="navlink" id="logoutBtn">Log out</button>`;
+    nav.appendChild(who);
+    document.getElementById("logoutBtn").onclick = async () => {
+      await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) }).catch(() => {});
+      location.assign("/login");
+    };
+  });
+}
+
 const FIRM_KEY = "harbour-firm-v1";
 const SETTINGS_KEY = "harbour-settings-v1";
 const INTEGRATIONS_KEY = "harbour-integrations-v1";
@@ -35,13 +148,13 @@ function applyFirmLabels(firm) {
 // nothing here is trusted. null means "use the defaults".
 const FirmSettings = {
   load() {
-    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || null; } catch { return null; }
+    try { return JSON.parse(FirmStorage.getItem(SETTINGS_KEY)) || null; } catch { return null; }
   },
   save(s) {
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
+    try { FirmStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
   },
   reset() {
-    try { localStorage.removeItem(SETTINGS_KEY); } catch {}
+    try { FirmStorage.removeItem(SETTINGS_KEY); } catch {}
   },
 };
 
@@ -51,14 +164,14 @@ const FirmSettings = {
 // choices made here can never switch on live sending (see lib/integrations.js).
 const FirmIntegrations = {
   load() {
-    try { return JSON.parse(localStorage.getItem(INTEGRATIONS_KEY)) || { diary: null, case: null, crm: null, connected_at: {} }; }
+    try { return JSON.parse(FirmStorage.getItem(INTEGRATIONS_KEY)) || { diary: null, case: null, crm: null, connected_at: {} }; }
     catch { return { diary: null, case: null, crm: null, connected_at: {} }; }
   },
   save(s) {
-    try { localStorage.setItem(INTEGRATIONS_KEY, JSON.stringify(s)); } catch {}
+    try { FirmStorage.setItem(INTEGRATIONS_KEY, JSON.stringify(s)); } catch {}
   },
   reset() {
-    try { localStorage.removeItem(INTEGRATIONS_KEY); } catch {}
+    try { FirmStorage.removeItem(INTEGRATIONS_KEY); } catch {}
   },
 };
 
@@ -94,21 +207,22 @@ const FirmStore = {
   },
   load() {
     try {
-      const s = JSON.parse(localStorage.getItem(FIRM_KEY));
+      const s = JSON.parse(FirmStorage.getItem(FIRM_KEY));
       if (s && Array.isArray(s.entries)) return s;
     } catch {}
     return FirmStore.empty();
   },
   save(s) {
-    try { localStorage.setItem(FIRM_KEY, JSON.stringify(s)); } catch {}
+    try { FirmStorage.setItem(FIRM_KEY, JSON.stringify(s)); } catch {}
   },
   reset() {
-    try { localStorage.removeItem(FIRM_KEY); } catch {}
+    try { FirmStorage.removeItem(FIRM_KEY); } catch {}
   },
 
   // A real firm's diary is never empty: block out some hearings and meetings so the agent
   // has to book around them. Added once for each new diary week.
   ensureSeed(s, window) {
+    if (LIVE) return s; // a real diary never gets made-up hearings
     if (!window?.days?.length || s.seededFor === window.days[0].date) return s;
     const d = window.days.map((x) => x.date);
     const seed = [

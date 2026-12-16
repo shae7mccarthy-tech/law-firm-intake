@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Staff log in</title>
+<style>
+  :root {
+    --ink: #171a18; --ink-2: #454341; --muted: #73706c; --line: #e5dfd7; --line-2: #d6cfc5;
+    --bg: #f6f4f2; --card: #ffffff; --red: #a2382a; --green: #2f6b3a;
+    --serif: Georgia, "Times New Roman", serif; --sans: -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 15px/1.55 var(--sans); color: var(--ink); background: var(--bg); }
+  main { width: min(420px, 92vw); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 30px 30px 26px; }
+  .eyebrow { font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 10px 0 6px; font: 400 28px/1.1 var(--serif); }
+  p { color: var(--ink-2); margin: 0 0 14px; }
+  label { display: block; font-weight: 500; font-size: 13.5px; margin: 14px 0 6px; }
+  input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 4px; }
+  input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .code { font: 500 22px/1 var(--mono); letter-spacing: .3em; text-align: center; }
+  button { margin-top: 18px; width: 100%; padding: 12px; font: 600 14px/1 var(--sans); color: #fff; background: var(--ink); border: 0; border-radius: 4px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .error { color: var(--red); font-size: 13.5px; margin-top: 10px; min-height: 1em; }
+  .secret { font: 500 16px/1.6 var(--mono); letter-spacing: .08em; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; word-break: break-all; user-select: all; }
+  ol { padding-left: 20px; margin: 0 0 6px; color: var(--ink-2); }
+  ol li { margin: 6px 0; }
+  a { color: var(--ink); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <form id="loginForm">
+    <span class="eyebrow">Back office</span>
+    <h1>Staff log in</h1>
+    <p>For the firm's staff only.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <div id="codeBox" hidden>
+      <label for="code">Six-digit code from your authenticator app</label>
+      <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*">
+    </div>
+    <button id="loginBtn" type="submit">Log in</button>
+    <div class="error" id="loginErr" role="alert"></div>
+  </form>
+
+  <form id="setupForm" hidden>
+    <span class="eyebrow">One-time set-up</span>
+    <h1>Two-factor login</h1>
+    <p>Everyone uses a code from an authenticator app as well as their password, because the back office holds client details.</p>
+    <ol>
+      <li>Open an authenticator app on your phone (Microsoft Authenticator, Google Authenticator or similar) and add an account by entering a key.</li>
+      <li>Enter this key, as a time-based code:</li>
+    </ol>
+    <div class="secret" id="secret">…</div>
+    <p style="margin-top:8px;font-size:13px"><a id="otpLink" href="#">Or open it in an authenticator app on this device</a></p>
+    <label for="setupCode">Then type the six-digit code it shows</label>
+    <input id="setupCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+    <button id="setupBtn" type="submit">Finish set-up</button>
+    <div class="error" id="setupErr" role="alert"></div>
+  </form>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+async function auth(payload) {
+  const res = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
+async function showSetup() {
+  $("loginForm").hidden = true;
+  $("setupForm").hidden = false;
+  const r = await auth({ action: "setup_start" });
+  if (!r.ok) { $("setupErr").textContent = r.data.error || "Couldn't start the set-up. Log in again."; if (r.status === 401) { $("setupForm").hidden = true; $("loginForm").hidden = false; } return; }
+  $("secret").textContent = r.data.secret.match(/.{1,4}/g).join(" ");
+  $("otpLink").href = r.data.uri;
+  $("setupCode").focus();
+}
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("loginErr").textContent = "";
+  $("loginBtn").disabled = true;
+  try {
+    const r = await auth({ action: "login", email: $("email").value, password: $("password").value, code: $("code").value.replace(/\s/g, "") || undefined });
+    if (r.ok) return r.data.needs_setup ? showSetup() : location.replace("/firm");
+    if (r.data.need_code && $("codeBox").hidden) { $("codeBox").hidden = false; $("code").focus(); return; }
+    $("loginErr").textContent = r.data.error || "Couldn't log in.";
+  } catch { $("loginErr").textContent = "Couldn't reach the server. Check your connection."; }
+  finally { $("loginBtn").disabled = false; }
+});
+
+$("setupForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("setupErr").textContent = "";
+  $("setupBtn").disabled = true;
+  const r = await auth({ action: "setup_confirm", code: $("setupCode").value.replace(/\s/g, "") });
+  $("setupBtn").disabled = false;
+  if (r.ok) return location.replace("/firm");
+  $("setupErr").textContent = r.data.error || "That didn't work.";
+});
+
+// Sent here part-way through set-up (logged in, two-factor not finished).
+if (new URLSearchParams(location.search).get("setup")) {
+  auth({ action: "me" }).then((r) => { if (r.ok && !r.data.two_factor) showSetup(); });
+}
+</script>
+</body>
+</html>

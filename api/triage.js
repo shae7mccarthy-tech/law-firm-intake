@@ -29,6 +29,7 @@ import { FIRM } from "../lib/firm.js";
 import { officeStatus, receivedAt, missedCallText, OFFICE_HOURS, ON_CALL } from "../lib/hours.js";
 import { connectorList, importBusyTimes, syncToFirmSystems, CONNECTORS } from "../lib/integrations.js";
 import { cleanSettings, defaultSettings, previewTemplates, enabledAreas, PLACEHOLDERS, TEMPLATE_RULES, TEMPLATE_NAMES, FOOTER, POLICE_STATION_LINE, LIMITS } from "../lib/settings.js";
+import { withLive } from "../lib/live-gate.js";
 
 const MAX_ENQUIRY = 4000;
 const MAX_ANSWER = 1000;
@@ -49,7 +50,9 @@ function rateLimited(req) {
   return recent.length > RATE_LIMIT;
 }
 
-export default async function handler(req, res) {
+export default withLive(handler);
+
+async function handler(req, res) {
   const started = Date.now();
   if (req.method !== "POST") return send(res, 405, { error: "Use POST" });
 

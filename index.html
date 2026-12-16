@@ -211,6 +211,15 @@
   <span class="eyebrow">AI-assisted intake for small law firms · Not legal advice</span>
 </footer>
 
+<script>
+// Live deployment: this is the firm's real enquiry form, so hide the demo's staff view,
+// sample enquiries and back-office link.
+if (window.__LIVE_PUBLIC__) {
+  const st = document.createElement("style");
+  st.textContent = "#firm, .samples, .after-link, #demoBanner { display: none !important; } main { grid-template-columns: 1fr !important; max-width: 720px; margin-left: auto; margin-right: auto; }";
+  document.head.appendChild(st);
+}
+</script>
 <script src="/firm-shared.js"></script>
 <script>
 const SAMPLES_EN = [
@@ -367,6 +376,11 @@ async function submitFinal(answers) {
       action: "submit", enquiry: state.enquiry, contact: state.contact, answers, language: lang,
       assessment: state.assessment, diary: FirmStore.diaryPayload(firmStore),
     });
+    if (window.__LIVE_PUBLIC__) {
+      // Live: the firm's server has recorded it. The client only sees the thank-you.
+      showThanks(summary, agent);
+      return;
+    }
     FirmStore.record(firmStore, { contact: state.contact, enquiry: state.enquiry, summary, agent });
     FirmStore.save(firmStore);
     renderSummary(summary);

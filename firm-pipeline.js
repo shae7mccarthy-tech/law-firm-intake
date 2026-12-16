@@ -14,10 +14,10 @@
 
   // ---------- storage ----------
   const blank = (start) => ({ now: start, start, leads: [], nextId: 1, demo: false, report: null });
-  const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.leads)) return s; } catch {} return null; };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  const load = () => { try { const s = JSON.parse(FirmStorage.getItem(KEY)); if (s && Array.isArray(s.leads)) return s; } catch {} return null; };
+  const save = () => { try { FirmStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
   const origReset = FirmStore.reset;
-  FirmStore.reset = () => { origReset(); try { localStorage.removeItem(KEY); } catch {} if (cat) { st = blank(demoStart()); render(); } };
+  FirmStore.reset = () => { origReset(); try { FirmStorage.removeItem(KEY); } catch {} if (cat) { st = blank(demoStart()); render(); } };
 
   async function api(payload) {
     const settings = FirmSettings.load();
@@ -105,6 +105,7 @@
   }
 
   async function staff(l, op, extra = {}) {
+    if (LIVE) st.now = londonNow();
     const r = await api({ action: "staff", lead: l, op, now: st.now, ...extra });
     replace(r.lead);
     toInbox(r.emails);
@@ -177,6 +178,7 @@
   }
 
   async function addFromMatters() {
+    if (LIVE) st.now = londonNow();
     store = FirmStore.load();
     const have = new Set(st.leads.map((l) => l.matter_id).filter(Boolean));
     const ms = store.matters.filter((m) => ["booked", "awaiting_callback"].includes(m.agent?.outcome) && !have.has(m.id));
@@ -295,7 +297,7 @@
     }).join("");
     $p("plMain").innerHTML = `
       <div class="dc-bar">
-        <div><span class="eyebrow">Simulated time</span><div class="dc-date">${esc(long(st.now.slice(0, 10)))}, ${esc(st.now.slice(11))}</div></div>
+        <div><span class="eyebrow">${LIVE ? "Now" : "Simulated time"}</span><div class="dc-date">${esc(long(st.now.slice(0, 10)))}, ${esc(st.now.slice(11))}</div></div>
         <div class="dc-btns">
           ${playing ? `<button class="btn secondary" id="plStop">Pause</button>` : `<button class="btn" id="plPlay" ${off}>▶ ${st.leads.length ? "Play the next three weeks" : "Play the demo: eight enquiries, three weeks"}</button>`}
           <button class="btn secondary" id="plNext" ${off || (!st.leads.length ? "disabled" : "")}>Next run →</button>
@@ -389,6 +391,7 @@
     try {
       cat = await api({ action: "catalogue" });
       st = load() || blank(demoStart());
+      if (LIVE) st.now = londonNow(); // live: the real time; the agent runs every 15 minutes on the server
       const wait = () => (firm ? render() : setTimeout(wait, 100));
       wait();
     } catch (err) {

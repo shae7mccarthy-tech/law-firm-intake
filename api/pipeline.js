@@ -17,10 +17,13 @@ import { cleanSettings } from "../lib/settings.js";
 import { isDemoMode } from "../lib/triage.js";
 import { crmPipelineUpdate } from "../lib/integrations.js";
 import { catalogue, cleanLead, newLead, run, staffAction, report } from "../lib/followup.js";
+import { withLive } from "../lib/live-gate.js";
 
 const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
-export default async function handler(req, res) {
+export default withLive(handler);
+
+async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST" });
   let body = req.body;
   try {

@@ -16,6 +16,7 @@ import { isDemoMode } from "../lib/triage.js";
 import { todayInLondon, addDays } from "../lib/documents.js";
 import { updatesCatalogue, cleanUpdateFile, openUpdateFile, runUpdateDay, updateStaffAction, classifyUpdateReply, applyUpdateReply } from "../lib/updates.js";
 import { cleanComplaint, openComplaint, runComplaintDay, recordResponse, nextComplaintStep, FINAL_RESPONSE_CHECKLIST, LIMITS } from "../lib/complaints.js";
+import { withLive } from "../lib/live-gate.js";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const RATE_LIMIT = Number(process.env.RATE_LIMIT_PER_HOUR) || 20;
@@ -31,7 +32,9 @@ function rateLimited(req) {
 
 const withNext = (c) => ({ ...c, next: nextComplaintStep(c) });
 
-export default async function handler(req, res) {
+export default withLive(handler);
+
+async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST" });
   let body = req.body;
   try {
