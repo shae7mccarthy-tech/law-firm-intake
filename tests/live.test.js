@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { hashPassword, verifyPassword, totpAt, matchTotp, base32, passwordProblem } from "../lib/auth.js";
 import { purgeOldEnquiries, londonStamp } from "../lib/scheduler.js";
+import { parseConflictCsv, readConflictFile } from "../lib/conflict-import.js";
+import { HANDLERS, useConflictRecords } from "../lib/tools.js";
 
 // ---------- no database needed ----------
 test("two-factor codes match the RFC 6238 test vector", () => {
@@ -55,6 +57,35 @@ test("retention deletes old enquiries from non-clients only", () => {
   assert.deepEqual([...gone].sort(), ["M-1", "M-6"]);
 });
 
+test("a conflict list can be imported from CSV or JSON, and bad rows are skipped", () => {
+  const csv = '\uFEFFName,Relationship,Matter,Kind\r\n"Smith, Jones & Co",existing client,Lease,\r\nDaniel Whitfield,Other side on a live matter,"Family, finances",person\r\nNobody,friend,x,\r\n';
+  assert.deepEqual(parseConflictCsv(csv)[0], { name: "Smith, Jones & Co", relationship: "existing client", matter: "Lease" });
+  const { records, warnings } = readConflictFile("clients.csv", csv);
+  assert.equal(records.length, 2);
+  assert.equal(records[1].kind, "person");
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /clients\.csv entry 3/);
+  assert.throws(() => parseConflictCsv("client,type\nx,y"), /header row/);
+  assert.equal(readConflictFile("x.json", JSON.stringify([{ name: "A Ltd", relationship: "existing client" }])).records.length, 1);
+});
+
+test("with no conflict list loaded (live), nothing can be booked", async () => {
+  const ctx = { enquiry: "Help with my lease", answers: [], contact: { name: "Sam Jones" }, summary: { practice_area: "property", urgency: "routine" }, settings: undefined, state: {} };
+  try {
+    useConflictRecords(null);
+    const r = await HANDLERS.check_conflicts(ctx, { names: [] });
+    assert.equal(r.status, "no_conflict_list");
+    const b = await HANDLERS.book_consultation(ctx, { slot_id: "x" });
+    assert.equal(b.refused, true);
+    assert.match(b.error, /conflict list/);
+    useConflictRecords([{ name: "Westbay Supplies Ltd", relationship: "existing client", matter: "Debt" }]);
+    const hit = await HANDLERS.check_conflicts({ ...ctx, state: {}, enquiry: "A dispute with Westbay Supplies" }, { names: ["Westbay Supplies"] });
+    assert.equal(hit.status, "possible_conflict");
+  } finally {
+    useConflictRecords(undefined); // back to the demo's list for the other tests
+  }
+});
+
 // ---------- with a database ----------
 const DB = process.env.TEST_DATABASE_URL;
 const skip = DB ? false : "set TEST_DATABASE_URL to run the live-mode database tests";
@@ -78,10 +109,11 @@ before(async () => {
   auth = await import("../lib/auth.js");
   sched = await import("../lib/scheduler.js");
   await db.openDb();
-  await db.q("TRUNCATE firm_state, staff, sessions, rate_hits, agent_runs, audit RESTART IDENTITY CASCADE");
+  await db.q("TRUNCATE firm_state, staff, sessions, rate_hits, agent_runs, audit, conflicts RESTART IDENTITY CASCADE");
+  await db.putConflicts("harbour-and-co", [{ name: "Westbay Supplies Ltd", relationship: "existing client", matter: "Debt recovery" }], "test");
   await auth.addStaff({ firmId: "harbour-and-co", email: "fee.earner@example.com", name: "Fee Earner", password: "a-long-test-password" });
   server = spawn(process.execPath, ["server.js"], {
-    env: { ...process.env, PORT: String(PORT), DATABASE_URL: DB, CRON_SECRET: "test-cron-secret", SCHEDULER: "off", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "0", FIRM_ID: "harbour-and-co" },
+    env: { ...process.env, PORT: String(PORT), DATABASE_URL: DB, CRON_SECRET: "test-cron-secret", SCHEDULER: "off", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "0", FIRM_ID: "harbour-and-co", CONFLICT_CACHE_MS: "0" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   await new Promise((resolve, reject) => {
@@ -212,3 +244,17 @@ test("too many wrong passwords locks the account for a while", { skip }, async (
   assert.equal(r.status, 429);
 });
 
+test("live mode takes the conflict list from the database, never the repository", { skip }, async () => {
+  const staffFirm = await call("/api/triage", { action: "firm" }, global.staffCookie);
+  assert.deepEqual(staffFirm.json.firm.conflict_records.map((r) => r.name), ["Westbay Supplies Ltd"], "the imported list, not firms/harbour-and-co/conflict-records.json");
+
+  const hit = await call("/api/triage", { action: "submit", enquiry: "Westbay Supplies are suing me over an unpaid invoice and I need help defending the claim.", contact: { name: "Alex Price", email: "alex.price@example.com" }, answers: [] });
+  assert.equal(hit.status, 200);
+  assert.equal(hit.json.agent.outcome, "escalated", "a match on the imported list stops the booking");
+
+  await db.q("DELETE FROM conflicts WHERE firm_id = $1", ["harbour-and-co"]);
+  const none = await call("/api/triage", { action: "submit", enquiry: "I was dismissed from my job after raising a grievance and want advice on unfair dismissal.", contact: { name: "Jo Evans", email: "jo.evans@example.com" }, answers: [] });
+  assert.equal(none.status, 200);
+  assert.notEqual(none.json.agent.outcome, "booked", "no list imported: nothing is booked");
+  assert.equal(none.json.agent.booking, null);
+});
