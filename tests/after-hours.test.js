@@ -153,3 +153,28 @@ test("the safety net acknowledges a text client if the agent stops early", async
   assert.ok(net);
   assert.equal(r.outbox.find((m) => m.kind === "client").channel, "sms");
 });
+
+test("a Welsh client out of hours gets the reopening time in both languages, never 'heddiw' (today)", async () => {
+  const r = await runAgent(
+    { enquiry: "Rwy angen help gyda fy swydd", contact: { name: "Gwen Thomas", email: "gwen@example.com" }, summary: { ...summary({ urgency: "urgent" }), client_language: "cy" }, office: night },
+    { model: scripted([["check_conflicts", { names: [] }], ["send_client_message", { template: "acknowledgement_priority" }], ["create_matter", { status: "awaiting_callback", note: "x" }], ["finish", { staff_summary: "x" }]]) }
+  );
+  const mail = r.outbox.find((m) => m.kind === "client");
+  const [cy, en] = mail.text.split("--- English ---");
+  assert.match(cy, /Mae ein swyddfa ar gau/);
+  assert.match(cy, /9am, Dydd Mercher 16 Rhagfyr/);
+  assert.match(cy, /ffoniwch 999/);
+  assert.doesNotMatch(cy, /heddiw/);
+  assert.match(en, /9am tomorrow \(Wednesday 16 December\)/);
+  assert.doesNotMatch(en, /today/i);
+});
+
+test("a Welsh text client sees 'reply to this message', not 'this email'", async () => {
+  const r = await runMockAgent({
+    enquiry: "Rwy'n prynu tŷ ym Mhencoed",
+    contact: { name: "Gwen Thomas", email: "", phone: "07700 900321" },
+    summary: { ...summary({ practice_area: "conveyancing" }), client_language: "cy" }, channel: "sms",
+  });
+  const t = r.outbox.find((m) => m.kind === "client" && m.channel === "sms");
+  assert.doesNotMatch(t.text, /e-bost hwn|this email/);
+});
