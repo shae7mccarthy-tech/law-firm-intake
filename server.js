@@ -112,8 +112,18 @@ export const server = http
     }
     res.statusCode = 404;
     res.end("Not found");
-  })
-  .listen(PORT, () => {
+  });
+
+// Vercel imports this file and starts the server itself: it needs the server as the default
+// export ("The default export must be a function or server"), and a server that is already
+// listening crashes it (ERR_SERVER_ALREADY_LISTEN). So only listen here when this file is run
+// directly, as in `node server.js`.
+export default server;
+
+const runDirectly = process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+if (runDirectly && !process.env.VERCEL) {
+  server.listen(PORT, () => {
     const mode = process.env.ANTHROPIC_API_KEY ? "live AI" : "DEMO MODE (no API key)";
     console.log(`Intake ${live ? "LIVE (database, staff login)" : "demo"} running at http://localhost:${PORT}  [${mode}]`);
   });
+}
