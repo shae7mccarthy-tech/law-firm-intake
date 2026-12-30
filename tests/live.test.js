@@ -113,7 +113,7 @@ before(async () => {
   await db.putConflicts("harbour-and-co", [{ name: "Westbay Supplies Ltd", relationship: "existing client", matter: "Debt recovery" }], "test");
   await auth.addStaff({ firmId: "harbour-and-co", email: "fee.earner@example.com", name: "Fee Earner", password: "a-long-test-password" });
   server = spawn(process.execPath, ["server.js"], {
-    env: { ...process.env, PORT: String(PORT), DATABASE_URL: DB, CRON_SECRET: "test-cron-secret", SCHEDULER: "off", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "0", FIRM_ID: "harbour-and-co", CONFLICT_CACHE_MS: "0" },
+    env: { ...process.env, PORT: String(PORT), DATABASE_URL: DB, CRON_SECRET: "test-cron-secret", SCHEDULER: "off", ANTHROPIC_API_KEY: "", COOKIE_SECURE: "0", FIRM_ID: "harbour-and-co", CONFLICT_CACHE_MS: "0", LIVE_ALLOW_MOCK: "1" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   await new Promise((resolve, reject) => {
@@ -191,8 +191,7 @@ test("a public enquiry is recorded on the server and the client only sees the th
     settings: { firm_name: "Someone Else" }, diary: [],
   });
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.json.summary).sort(), ["practice_area", "urgency"]);
-  assert.ok(!("trail" in r.json.agent) && !("outbox" in r.json.agent), "no agent trail or emails for the public");
+  assert.deepEqual(Object.keys(r.json).sort(), ["live", "received", "result"], "no note, agent trail or emails for the public");
   const firm = (await db.getState("harbour-and-co", "firm")).data;
   assert.equal(firm.matters.length, 1);
   assert.equal(firm.matters[0].contact.name, "Sam Jones");
@@ -220,12 +219,12 @@ test("browsers can't run the agents or change their clock", { skip }, async () =
 
 test("the scheduler runs the agents on the real clock", { skip }, async () => {
   assert.equal((await fetch(`${BASE}/api/cron`)).status, 401);
-  // Two days on, so the booked consultation has a lead to follow up.
+  // Two days on, so the enquiry has a lead to follow up.
   const day = new Date(Date.now() + 2 * 86400_000);
   const out = await sched.runDue(day, "harbour-and-co");
   assert.ok(!out.followup.error && !out.documents.error, JSON.stringify(out));
   const pipeline = (await db.getState("harbour-and-co", "pipeline")).data;
-  assert.equal(pipeline.leads.length, 1, "the booked enquiry became a lead");
+  assert.equal(pipeline.leads.length, 1, "the enquiry became a lead");
   assert.equal(pipeline.leads[0].matter_id, "M-0001");
   const again = await sched.runDue(day, "harbour-and-co");
   assert.equal(again.followup.skipped, "already ran");
@@ -250,11 +249,14 @@ test("live mode takes the conflict list from the database, never the repository"
 
   const hit = await call("/api/triage", { action: "submit", enquiry: "Westbay Supplies are suing me over an unpaid invoice and I need help defending the claim.", contact: { name: "Alex Price", email: "alex.price@example.com" }, answers: [] });
   assert.equal(hit.status, 200);
-  assert.equal(hit.json.agent.outcome, "escalated", "a match on the imported list stops the booking");
+  const latest = async () => (await db.getState("harbour-and-co", "firm")).data.matters[0];
+  assert.equal((await latest()).agent.outcome, "escalated", "a match on the imported list stops the booking");
 
   await db.q("DELETE FROM conflicts WHERE firm_id = $1", ["harbour-and-co"]);
   const none = await call("/api/triage", { action: "submit", enquiry: "I was dismissed from my job after raising a grievance and want advice on unfair dismissal.", contact: { name: "Jo Evans", email: "jo.evans@example.com" }, answers: [] });
   assert.equal(none.status, 200);
-  assert.notEqual(none.json.agent.outcome, "booked", "no list imported: nothing is booked");
-  assert.equal(none.json.agent.booking, null);
+  const m = await latest();
+  assert.equal(m.contact.name, "Jo Evans");
+  assert.equal(m.agent.conflict_list_missing, true, "no list imported: staff are told conflicts weren't checked");
+  assert.equal(m.agent.booking, null);
 });

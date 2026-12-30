@@ -30,6 +30,7 @@ const livePages = {
   login: () => fs.readFileSync(path.join(root, "login.html"), "utf8"),
   firm: () => fs.readFileSync(path.join(root, "firm.html"), "utf8"),
   index: () => fs.readFileSync(path.join(root, "index.html"), "utf8"),
+  embed: () => fs.readFileSync(path.join(root, "embed.html"), "utf8"),
 };
 
 // On a long-running server (not Vercel) the agents' schedule runs here, once a minute. On
@@ -82,6 +83,9 @@ export const server = http
     // every page then fails on Vercel while working locally.
     const url = req.url.split("?")[0];
     const pages = {
+      "/embed": () => [fs.readFileSync(path.join(root, "embed.html")), "text/html"],
+      "/embed.html": () => [fs.readFileSync(path.join(root, "embed.html")), "text/html"],
+      "/embed.js": () => [fs.readFileSync(path.join(root, "embed.js")), "text/javascript"],
       "/": () => [fs.readFileSync(path.join(root, "index.html")), "text/html"],
       "/index.html": () => [fs.readFileSync(path.join(root, "index.html")), "text/html"],
       "/firm": () => [fs.readFileSync(path.join(root, "firm.html")), "text/html"],
@@ -97,6 +101,7 @@ export const server = http
       try {
         const [body, type] = pages[url]();
         res.setHeader("Content-Type", `${type}; charset=utf-8`);
+        if (url === "/embed.js") res.setHeader("Access-Control-Allow-Origin", "*");
         return res.end(body);
       } catch (err) {
         console.error(`Could not read the file for ${url}:`, err.message);

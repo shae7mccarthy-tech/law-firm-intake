@@ -274,7 +274,7 @@ const TEMPLATE_LABELS = {
   booking_confirmation: "booking confirmation", request_documents: "documents to bring", out_of_scope_referral: "referral elsewhere",
 };
 const STATUS_LABELS = { consultation_booked: "consultation booked", awaiting_callback: "awaiting callback", referred_elsewhere: "referred elsewhere", escalated: "escalated to a person" };
-const OUTCOME_LABELS = { booked: "Booked", escalated: "Escalated", referred: "Referred", awaiting_callback: "Awaiting callback" };
+const OUTCOME_LABELS = { booked: "Booked", escalated: "Escalated", referred: "Referred", awaiting_callback: "Awaiting callback", needs_review: "Needs review" };
 
 const stepTitle = (tool) => ({
   check_conflicts: "Conflict check", get_available_slots: "Diary", book_consultation: "Booking",

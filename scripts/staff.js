@@ -7,6 +7,7 @@
 //   npm run staff -- disable <email> | enable <email>    stop or restore someone's access
 //   npm run staff -- audit [n]                           the last n entries of the audit log
 //   npm run staff -- runs                                the scheduled agents' recent runs
+//   npm run staff -- enquiries [n]                       the last n enquiries: area, urgency, outcome
 //   npm run staff -- conflicts-import <file.csv|file.json>  replace the firm's conflict list
 //   npm run staff -- conflicts                           when the list was last imported, and its size
 //
@@ -32,7 +33,7 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-const { openDb, closeDb, recentAudit, recentRuns, audit, getConflicts, putConflicts } = await import("../lib/db.js");
+const { openDb, closeDb, recentAudit, recentRuns, audit, getConflicts, putConflicts, getState } = await import("../lib/db.js");
 const { readConflictFile } = await import("../lib/conflict-import.js");
 const { addStaff, listStaff, setPassword, setDisabled } = await import("../lib/auth.js");
 const { FIRM } = await import("../lib/firm.js");
@@ -80,6 +81,13 @@ try {
     case "runs":
       for (const r of await recentRuns(FIRM.id, 30)) console.log(`${new Date(r.ran_at).toISOString()}  ${r.agent.padEnd(10)} ${r.slot}  ${JSON.stringify(r.summary)}`);
       break;
+    case "enquiries": {
+      const { data } = await getState(FIRM.id, "firm");
+      for (const m of (data?.matters || []).slice(0, Number(args[0]) || 30)) {
+        console.log([m.id, m.at, m.contact?.email, m.summary?.practice_area || "-", m.summary?.urgency, m.agent?.outcome, `alerted: ${m.agent?.alerted?.to || m.agent?.escalated?.to || "no one"}`].join("  "));
+      }
+      break;
+    }
     case "conflicts-import": {
       const file = args[0];
       if (!file || !fs.existsSync(file)) throw new Error("Give the path of the CSV or JSON file to import.");

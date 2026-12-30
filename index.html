@@ -340,7 +340,7 @@ $("step1").addEventListener("submit", async (e) => {
     state.assessment = assessment;
     // Wrote in Welsh with the form in English: carry on in Welsh.
     if (assessment.language === "cy" && lang !== "cy") setLang("cy", { switched: true });
-    renderAssessment(assessment);
+    if (!window.__LIVE_PUBLIC__) renderAssessment(assessment); // staff detail isn't sent to a live client
     if (assessment.safety_message) {
       $("safety").textContent = assessment.safety_message;
       $("safety").hidden = false;
@@ -372,13 +372,13 @@ async function submitFinal(answers) {
   $("agentCard").hidden = false;
   try {
     firmStore = FirmStore.load();
-    const { summary, agent } = await api({
+    const { summary, agent, result } = await api({
       action: "submit", enquiry: state.enquiry, contact: state.contact, answers, language: lang,
       assessment: state.assessment, diary: FirmStore.diaryPayload(firmStore),
     });
     if (window.__LIVE_PUBLIC__) {
       // Live: the firm's server has recorded it. The client only sees the thank-you.
-      showThanks(summary, agent);
+      showThanks(result && { practice_area: result.practice_area, urgency: result.priority ? "urgent" : "standard" }, result);
       return;
     }
     FirmStore.record(firmStore, { contact: state.contact, enquiry: state.enquiry, summary, agent });
@@ -400,7 +400,9 @@ async function submitFinal(answers) {
 function showThanks(summary, agent) {
   const first = esc(state.contact.name.split(" ")[0] || "there");
   let msg;
-  if (lang === "cy") {
+  if (!summary) { // live, and the triage failed: staff have the enquiry
+    msg = lang === "cy" ? `Diolch ${first}. Rydym wedi cael eich ymholiad a bydd aelod o'n tîm yn cysylltu â chi.` : `Thanks ${first}. We've received your enquiry and a member of our team will be in touch.`;
+  } else if (lang === "cy") {
     const area = esc(CY_AREAS[summary.practice_area] || AREA_LABELS[summary.practice_area]);
     msg = agent?.booking
       ? `Diolch ${first}. Mae eich ymgynghoriad dros y ffôn gyda'n tîm ${area} wedi'i drefnu ar gyfer <strong>${esc(slotLabelCy(agent.booking.slot_id))}</strong>. Rydym wedi anfon e-bost atoch i gadarnhau.`
