@@ -117,3 +117,6 @@ export const server = http
     const mode = process.env.ANTHROPIC_API_KEY ? "live AI" : "DEMO MODE (no API key)";
     console.log(`Intake ${live ? "LIVE (database, staff login)" : "demo"} running at http://localhost:${PORT}  [${mode}]`);
   });
+
+// Vercel refuses to start the site without this: "The default export must be a function or server."
+export default server;
