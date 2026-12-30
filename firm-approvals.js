@@ -37,7 +37,7 @@ if (LIVE) (() => {
       ${warn ? `<div style="color:var(--red);font-weight:600;font-size:14px;margin-top:8px">${esc(warn)}</div>` : ""}
       ${m.status === "failed" ? `<div style="color:var(--red);font-size:14px;margin-top:8px">Last try: ${esc(m.delivery)}</div>` : ""}
       ${matter ? `<details style="margin-top:12px"><summary class="meta" style="cursor:pointer">What they wrote</summary><div class="quote">${esc(matter.enquiry)}</div></details>` : ""}
-      <div class="field"><b>To ${esc(m.to_name || "")} &lt;${esc(m.recipient)}&gt;</b><div><b>${esc(m.subject)}</b></div><div class="quote">${esc(m.body)}</div></div>
+      <div class="field"><b>Message</b><div>To: ${esc(m.to_name || "")} &lt;${esc(m.recipient)}&gt;</div><div style="margin-bottom:6px">Subject: ${esc(m.subject)}</div><div class="quote">${esc(m.body)}</div></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
         <button type="button" class="btn" data-act="approve">Approve and send</button>
         <button type="button" class="btn secondary" data-act="decline">Decline: I'll reply myself</button>
