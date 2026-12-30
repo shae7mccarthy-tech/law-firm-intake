@@ -28,6 +28,10 @@
       "maxDuration": 15,
       "includeFiles": "firms/**"
     },
+    "api/approvals.js": {
+      "maxDuration": 15,
+      "includeFiles": "firms/**"
+    },
     "api/cron.js": {
       "maxDuration": 60,
       "includeFiles": "firms/**"
