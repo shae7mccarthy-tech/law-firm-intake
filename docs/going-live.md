@@ -9,7 +9,8 @@ Give each firm its own deployment in live mode. Set up the database, staff login
 1. The client's own words and details are saved to the database, before any AI runs.
 2. The server runs the triage, writes the note and starts the agent: conflict check, alerts, message to the client. Nothing the browser sends is trusted except the client's own words and contact details.
 3. Staff are emailed the note. It goes to `INTAKE_NOTIFY_TO` if set, otherwise to the head of the department. Possible conflicts, emergencies and work outside the firm's areas go to the practice manager. The email leaves out the client's own words and any conflict details, and links to the back office for those.
-4. The client sees a thank-you, and nothing about urgency, conflicts or the note.
+4. Any message to the client waits in the back office's **To approve** tab. A member of staff sends it as it is, or declines it and replies themselves. Nothing goes to a client without this, and no setting turns it off.
+5. The client sees a thank-you, and nothing about urgency, conflicts or the note.
 
 **If something fails**, the matter stays in the register as "Needs review" and the practice manager is emailed to reply by hand. The same happens if `ANTHROPIC_API_KEY` is missing: the demo's keyword triage is never used on real people. `/api/health` shows `"ai": false` in that case.
 
@@ -25,6 +26,7 @@ Give each firm its own deployment in live mode. Set up the database, staff login
    - `EMAIL_REPLY_TO`: the firm's real enquiries inbox, so client replies reach staff
 4. **Pilot first.** Set `EMAIL_REDIRECT_TO=you@tenet...`. Every email (client and staff) then goes to that address instead, with the real recipient shown at the top. With neither `EMAIL_REDIRECT_TO` nor `EMAIL_GO_LIVE=1` set, nothing is sent at all. So a new deployment can't email a real client by mistake.
 5. Check it: `npm run send-test-email -- you@yourdomain`. Only send it to an address you own.
+   Staff notes and approved client messages both follow this setting.
 6. When the firm has signed off the pilot, remove `EMAIL_REDIRECT_TO` and set `EMAIL_GO_LIVE=1`.
 
 Every email carries `Auto-Submitted: auto-generated`, so most out-of-office replies don't answer it.
@@ -78,6 +80,7 @@ For a new enquiry, the agent works from the subject and the body, with quoted te
 ## What this doesn't do yet
 
 - **No booking.** A real diary connector (Outlook / Microsoft 365 calendar first, then Clio, LEAP or Osprey) comes next.
+- **Slow approvals mean slow replies.** The acknowledgement waits for a person too, including out of hours. An emergency on the form shows the 999 message on screen straight away, but someone who emails the inbox sees nothing until staff act.
 - **No text messages.** There's no SMS provider, so the text to the on-call solicitor about an out-of-hours emergency is only simulated. During a pilot, out-of-hours emergencies reach the firm by email only.
 - **The scheduled agents** (document chasing, progress updates, follow-up) write to the back office's Inbox and don't send email.
 - **The conflict list** is only as good as the last import. A miss proves nothing, and a hit is a prompt for a person to check.

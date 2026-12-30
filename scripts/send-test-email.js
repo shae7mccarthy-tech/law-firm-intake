@@ -28,6 +28,7 @@ console.log(`From: ${process.env.EMAIL_FROM || "(not set)"} · Replies to: ${pro
 if (process.env.EMAIL_REDIRECT_TO) console.log(`Pilot mode: everything goes to ${process.env.EMAIL_REDIRECT_TO}`);
 const r = await sendEmail({
   to,
+  audience: "staff",
   subject: "Test email from your enquiry system",
   text: "This is a test. If it arrived in your inbox (not spam), outbound email is set up correctly.\n\nTry replying to it: the reply should land in the firm's enquiries inbox.",
 });

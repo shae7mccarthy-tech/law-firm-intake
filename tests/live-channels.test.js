@@ -140,7 +140,7 @@ test("email: Postmark is used when it's the provider set", async () => {
   process.env.POSTMARK_SERVER_TOKEN = "pm-token";
   let req;
   globalThis.fetch = async (url, opts) => { req = { url, opts }; return { ok: true, status: 200 }; };
-  const r = await sendEmail({ to: "client@example.com", subject: "Hi", text: "Body" });
+  const r = await sendEmail({ to: "client@example.com", subject: "Hi", text: "Body", approvedBy: "a.person" });
   delete process.env.POSTMARK_SERVER_TOKEN;
   assert.equal(r.sent, true);
   assert.equal(req.url, "https://api.postmarkapp.com/email");
@@ -151,15 +151,25 @@ test("email: Postmark is used when it's the provider set", async () => {
 });
 
 test("email: a live deployment holds all mail until a pilot address or go-live is set", { skip }, async () => {
-  assert.equal((await sendEmail({ to: "client@example.com", subject: "Hi", text: "Body" })).held, true);
+  assert.equal((await sendEmail({ to: "client@example.com", subject: "Hi", text: "Body", audience: "staff" })).held, true);
   assert.equal(sent.length, 0);
   env({ EMAIL_REDIRECT_TO: "pilot@tenet.example.com" });
-  assert.equal((await sendEmail({ to: "client@example.com", subject: "Hi", text: "Body" })).redirected_to, "pilot@tenet.example.com");
+  assert.equal((await sendEmail({ to: "client@example.com", subject: "Hi", text: "Body", audience: "staff" })).redirected_to, "pilot@tenet.example.com");
   assert.equal(sent[0].to[0], "pilot@tenet.example.com");
   env({ EMAIL_GO_LIVE: "1" });
-  assert.equal((await sendEmail({ to: "client@example.com", subject: "Hi", text: "Body" })).sent, true);
+  assert.equal((await sendEmail({ to: "client@example.com", subject: "Hi", text: "Body", audience: "staff" })).sent, true);
   assert.equal(sent[1].to[0], "client@example.com");
-  assert.equal((await sendEmail({ to: "not an address", subject: "Hi", text: "Body" })).sent, false);
+  assert.equal((await sendEmail({ to: "not an address", subject: "Hi", text: "Body", audience: "staff" })).sent, false);
+});
+
+test("email: in live mode a client email needs a named approver, whatever else is set", { skip }, async () => {
+  env({ EMAIL_GO_LIVE: "1" });
+  for (const audience of ["client", undefined, "Staff"]) {
+    const r = await sendEmail({ to: "client@example.com", subject: "Hi", text: "Body", audience });
+    assert.equal(r.needs_approval, true);
+  }
+  assert.equal(sent.length, 0);
+  assert.equal((await sendEmail({ to: "client@example.com", subject: "Hi", text: "Body", audience: "client", approvedBy: "a.person" })).sent, true);
 });
 
 // ---------- the website form ----------
@@ -187,6 +197,9 @@ test("form: the browser only gets what the client should see, and staff get the 
   assert.match(note.text, /https:\/\/intake\.example\.com\/firm/);
   assert.ok(!note.text.includes("please be kind"), "the client's own words stay in the database");
 
+  assert.ok(sent.every((m) => m.to[0] !== "sam@example.com"), "the client isn't emailed until someone approves it");
+  assert.match(note.text, /TO APPROVE: a reply to the client is waiting/);
+
   const [m] = await matters();
   assert.equal(m.enquiry, own);
   assert.equal(m.answers[0].answer, "Five years");
@@ -199,7 +212,7 @@ test("form: a firm that has saved its own settings still sends real email", { sk
   await request("/api/triage", { body: { action: "submit", enquiry: DISMISSED, contact: { name: "Pat Lee", email: "pat@example.com" } } });
   await db.updateState(FIRM, "settings", () => null, "test");
   assert.ok(sent.some((m) => /^\[New enquiry/.test(m.subject)));
-  assert.ok((await matters())[0].agent.outbox.every((e) => !/simulated/.test(e.delivery)));
+  assert.ok((await matters())[0].agent.outbox.every((e) => e.delivery === (e.kind === "client" ? "waiting for staff approval" : "sent")));
 });
 
 test("form: a possible conflict goes to the practice manager, without details in the note", { skip }, async () => {
@@ -261,6 +274,95 @@ test("form: only the firm's own site can show it in a frame, and never the back 
   assert.equal(r.headers["Content-Security-Policy"], "frame-ancestors 'self' https://www.harbourandco.co.uk");
   assert.equal(r.headers["X-Frame-Options"], undefined);
   assert.equal((await request("/login", { method: "GET" })).headers["X-Frame-Options"], "DENY");
+});
+
+// ---------- staff approval ----------
+// A logged-in member of staff, with two-factor done.
+async function staffCookie() {
+  const auth = await import("../lib/auth.js");
+  await db.q("DELETE FROM staff WHERE email = 'helen@example.com'");
+  await auth.addStaff({ firmId: FIRM, email: "helen@example.com", name: "Helen", password: "a-long-test-password" });
+  const r = await auth.login("helen@example.com", "a-long-test-password", null, "test");
+  const req = { headers: { cookie: auth.sessionCookie({ headers: {} }, r.token, r.expires).split(";")[0] } };
+  const { secret } = await auth.startTwoFactor(await auth.currentStaff(req));
+  await auth.confirmTwoFactor(req, await auth.currentStaff(req), auth.totpAt(secret, Math.floor(Date.now() / 30000)), "test");
+  return req.headers.cookie;
+}
+const approvals = (cookie, body) => request("/api/approvals", { body, headers: cookie ? { cookie } : {} });
+async function enquiryFrom(name) {
+  const email = `${name.toLowerCase()}@example.com`;
+  await request("/api/triage", { body: { action: "submit", enquiry: DISMISSED, contact: { name, email } } });
+  const [m] = await matters();
+  return { email, id: m.agent.outbox.find((e) => e.kind === "client").approval_id, matter: m.id };
+}
+
+test("approval: only logged-in staff can see or approve a message, and it's then sent once", { skip }, async () => {
+  env({ EMAIL_GO_LIVE: "1" });
+  const { id, email } = await enquiryFrom("Una");
+  assert.equal((await approvals(null, { action: "list" })).status, 401);
+  assert.equal((await approvals(null, { action: "approve", id })).status, 401);
+  const cookie = await staffCookie();
+  assert.equal((await request("/api/approvals", { body: { action: "approve", id }, headers: { cookie, origin: "https://evil.example", host: "intake.example.com" } })).status, 403);
+  const { body } = await approvals(cookie, { action: "list" });
+  const waiting = body.waiting.find((m) => m.id === id);
+  assert.equal(waiting.recipient, email);
+  assert.match(waiting.body, /not legal advice/);
+
+  sent = [];
+  const twice = await Promise.all([1, 2].map(() => approvals(cookie, { action: "approve", id, body: "something else", recipient: "other@example.com" })));
+  assert.deepEqual(twice.map((r) => r.status).sort(), [200, 409], "two clicks send one email");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to[0], email);
+  assert.equal(sent[0].text, waiting.body, "exactly the text that was shown");
+  assert.equal(sent[0].key, id);
+  const after = (await approvals(cookie, { action: "list" })).body.decided.find((m) => m.id === id);
+  assert.equal(after.decided_by, "helen@example.com");
+  assert.equal((await approvals(cookie, { action: "decline", id })).status, 409);
+  assert.ok((await db.recentAudit(FIRM, 10)).some((x) => x.action === "message_approved" && x.who === "helen@example.com" && x.detail.message === id));
+});
+
+test("approval: a declined message is never sent", { skip }, async () => {
+  env({ EMAIL_GO_LIVE: "1" });
+  const { id } = await enquiryFrom("Vic");
+  const cookie = await staffCookie();
+  sent = [];
+  assert.equal((await approvals(cookie, { action: "decline", id })).status, 200);
+  assert.equal((await approvals(cookie, { action: "approve", id })).status, 409);
+  assert.equal(sent.length, 0);
+});
+
+test("approval: if email is off or the provider fails, the message stays up for another try", { skip }, async () => {
+  const { id } = await enquiryFrom("Wyn");
+  const cookie = await staffCookie();
+  const off = await approvals(cookie, { action: "approve", id });
+  assert.equal(off.status, 409);
+  assert.match(off.body.error, /isn't switched on/);
+  env({ EMAIL_GO_LIVE: "1" });
+  failEmail = true;
+  assert.equal((await approvals(cookie, { action: "approve", id })).status, 502);
+  assert.equal((await approvals(cookie, { action: "list" })).body.waiting.find((m) => m.id === id).status, "failed");
+  failEmail = false;
+  assert.equal((await approvals(cookie, { action: "approve", id })).status, 200);
+});
+
+test("approval: in a pilot, an approved message goes to the pilot address", { skip }, async () => {
+  env({ EMAIL_REDIRECT_TO: "pilot@tenet.example.com" });
+  const { id, email } = await enquiryFrom("Xan");
+  const cookie = await staffCookie();
+  sent = [];
+  assert.equal((await approvals(cookie, { action: "approve", id })).status, 200);
+  assert.equal(sent[0].to[0], "pilot@tenet.example.com");
+  assert.ok(sent[0].subject.includes(email));
+});
+
+test("approval: messages are deleted with their enquiry", { skip }, async () => {
+  const { matter } = await enquiryFrom("Yve");
+  const { runRetention } = await import("../lib/scheduler.js");
+  const count = async () => (await db.q("SELECT COUNT(*)::int AS n FROM messages WHERE matter_id = $1", [matter]))[0].n;
+  assert.equal(await count(), 1);
+  await runRetention(FIRM, new Date(Date.now() + 200 * 86400_000));
+  assert.equal(await count(), 0);
+  assert.ok(!(await matters()).some((m) => m.id === matter));
 });
 
 // ---------- the enquiries inbox ----------

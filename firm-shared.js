@@ -101,7 +101,7 @@ if (LIVE && typeof document !== "undefined") {
     if (intro) {
       intro.querySelector(".eyebrow").textContent = "Back office";
       intro.querySelector("h2").textContent = "The firm's enquiries, diary and follow-up.";
-      intro.querySelector("p").textContent = "Every enquiry from the website lands here: bookings in the diary, a matter in the register, and every email the agents wrote. The document chasing, progress update and follow-up agents run on their own each working day.";
+      intro.querySelector("p").textContent = "Every enquiry from the website lands here: bookings in the diary, a matter in the register, and every email the agents wrote. Messages to new clients wait for you to approve them. The document chasing, progress update and follow-up agents run on their own each working day.";
     }
     const nav = document.querySelector("header nav");
     if (!nav) return;
@@ -297,6 +297,7 @@ function describeStep(t) {
     case "book_consultation":
       return { what: "Booked a consultation", detail: `${r.booking.label} · ref ${r.booking.booking_id}` };
     case "send_client_message":
+      if (/^waiting for staff approval/.test(r.delivery || "")) return { what: "Wrote to the client", detail: `Template: ${TEMPLATE_LABELS[r.template] || r.template} · held for a member of staff to approve` };
       return { what: r.channel === "sms" ? "Texted the client" : "Emailed the client", detail: `Template: ${TEMPLATE_LABELS[r.template] || r.template} · ${r.delivery}` };
     case "alert_fee_earner":
       return { what: `Alerted ${r.alerted}`, detail: t.input.reason };

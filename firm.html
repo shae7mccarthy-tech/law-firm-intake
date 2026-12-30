@@ -223,6 +223,7 @@
   </section>
 
   <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-view="approvals" hidden>To approve <span class="n" id="nApprove">0</span></button>
     <button class="tab" role="tab" data-view="diary" aria-selected="true">Diary</button>
     <button class="tab" role="tab" data-view="matters">Matters <span class="n" id="nMatters">0</span></button>
     <button class="tab" role="tab" data-view="inbox">Inbox <span class="n" id="nInbox">0</span></button>
@@ -233,6 +234,12 @@
     <button class="tab" role="tab" data-view="connections">Connections <span class="n" id="nConn">0</span></button>
     <button class="tab" role="tab" data-view="settings">Settings</button>
   </nav>
+
+  <section class="view" id="view-approvals" hidden>
+    <p style="max-width:720px;margin:0 0 20px;color:var(--ink-2)">Nothing goes to a client until someone here approves it. Read the enquiry and the message, then send it as it is, or decline it and reply yourself.</p>
+    <div class="error" id="apError" role="alert"></div>
+    <div id="apMain"><div class="empty">Loading…</div></div>
+  </section>
 
   <section class="view" id="view-diary">
     <div class="chips" id="deptChips"></div>
@@ -561,7 +568,7 @@ function renderInbox() {
       </div>
       <span class="out ${e.kind}">${e.kind === "staff" ? "Staff" : "Client"}${e.channel === "sms" ? " · text" : ""}</span>
     </summary>
-    <div class="body"><div class="quote">${esc(e.text)}</div><div class="meta" style="margin-top:8px">Delivery: ${esc(e.delivery)}</div></div>
+    <div class="body"><div class="quote">${esc(e.text)}</div><div class="meta" style="margin-top:8px">Delivery: ${esc((e.approval_id && window.Approvals?.describe(e.approval_id)) || e.delivery)}</div></div>
   </details>`).join("");
 }
 
@@ -1000,6 +1007,7 @@ loadFirm().then((data) => {
   $("week").innerHTML = `<div class="error">Couldn't load the firm: ${esc(err.message)}</div>`;
 });
 </script>
+<script src="/firm-approvals.js"></script>
 <script src="/firm-documents.js"></script>
 <script src="/firm-pipeline.js"></script>
 <script src="/firm-updates.js"></script>

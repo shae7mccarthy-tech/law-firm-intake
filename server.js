@@ -93,6 +93,7 @@ export const server = http
       "/phone": () => [fs.readFileSync(path.join(root, "phone.html")), "text/html"],
       "/phone.html": () => [fs.readFileSync(path.join(root, "phone.html")), "text/html"],
       "/firm-shared.js": () => [fs.readFileSync(path.join(root, "firm-shared.js")), "text/javascript"],
+      "/firm-approvals.js": () => [fs.readFileSync(path.join(root, "firm-approvals.js")), "text/javascript"],
       "/firm-documents.js": () => [fs.readFileSync(path.join(root, "firm-documents.js")), "text/javascript"],
       "/firm-pipeline.js": () => [fs.readFileSync(path.join(root, "firm-pipeline.js")), "text/javascript"],
       "/firm-updates.js": () => [fs.readFileSync(path.join(root, "firm-updates.js")), "text/javascript"],
