@@ -76,7 +76,7 @@
   .sub2 { color: var(--ink-2); font-size: 13px; }
   .out { font: 500 10.5px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 6px 8px; border-radius: 4px; white-space: nowrap; }
   .out.booked { background: var(--green-soft); color: var(--green); }
-  .out.escalated { background: var(--red-soft); color: var(--red); }
+  .out.escalated, .out.needs_review { background: var(--red-soft); color: var(--red); }
   .out.referred, .out.awaiting_callback { background: var(--amber-soft); color: var(--amber); }
   .out.staff { background: var(--ink); color: #fff; }
   .out.client { background: var(--bg); color: var(--ink-2); border: 1px solid var(--line); }
@@ -531,6 +531,7 @@ function renderMatters() {
         ${a.sync?.length ? `<div class="field"><b>Copied to your systems</b>${renderSync(a.sync)}</div>` : ""}
         ${s.risk_flags?.length ? `<div class="field"><b>Risk flags</b>${s.risk_flags.map((f) => `<div style="color:var(--red)">${esc(f)}</div>`).join("")}</div>` : ""}
         <div class="field"><b>Original enquiry${s.client_language === "cy" ? " (in Welsh)" : ""}</b><div class="quote"${s.client_language === "cy" ? ' lang="cy"' : ""}>${esc(m.enquiry)}</div></div>
+        ${m.answers?.length ? `<div class="field"><b>Follow-up answers</b>${m.answers.map((x) => `<div>${esc(x.question)}<br><span style="color:var(--ink-2)">${esc(x.answer)}</span></div>`).join("")}</div>` : ""}
         ${s.client_language === "cy" && s.enquiry_in_english ? `<div class="field"><b>English translation</b><div>${esc(s.enquiry_in_english)}</div><div style="color:var(--muted);font-size:13px;margin-top:6px">${esc(s.language_note || "")}</div></div>` : ""}
       </div>
     </details>`;

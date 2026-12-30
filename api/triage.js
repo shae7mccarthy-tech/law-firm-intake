@@ -19,6 +19,8 @@
 // from the browser. "diary" is the visitor's own simulated diary (see lib/calendar.js).
 // "language" (optional, "en" or "cy") is the language the visitor picked on the form. A visitor
 // who writes in Welsh is treated as Welsh-speaking even without it (lib/language.js).
+// Every "submit" response also has "result": just what the embedded form's thank-you needs.
+// In live mode "assess" and "submit" are answered by lib/live.js and lib/intake.js instead.
 // Works as a Vercel serverless function and with the local server.js.
 
 import { assessEnquiry, summariseEnquiry, isDemoMode } from "../lib/triage.js";
@@ -29,6 +31,7 @@ import { FIRM } from "../lib/firm.js";
 import { officeStatus, receivedAt, missedCallText, OFFICE_HOURS, ON_CALL } from "../lib/hours.js";
 import { connectorList, importBusyTimes, syncToFirmSystems, CONNECTORS } from "../lib/integrations.js";
 import { cleanSettings, defaultSettings, previewTemplates, enabledAreas, PLACEHOLDERS, TEMPLATE_RULES, TEMPLATE_NAMES, FOOTER, POLICE_STATION_LINE, LIMITS } from "../lib/settings.js";
+import { clientResult } from "../lib/channels.js";
 import { withLive } from "../lib/live-gate.js";
 
 const MAX_ENQUIRY = 4000;
@@ -114,6 +117,12 @@ async function handler(req, res) {
     return send(res, 200, { connectors: connectorList(), busy: id ? importBusyTimes(id, diaryWindow()) : undefined });
   }
 
+  // Spam trap: the embedded form has a hidden "website" field that people never see or fill in.
+  // Bots do. Pretend it worked and do nothing. (Live mode does the same in lib/live.js.)
+  if (body.action === "submit" && String(body.website || "").trim()) {
+    return send(res, 200, { result: null, received: true });
+  }
+
   if (rateLimited(req)) {
     return send(res, 429, { error: "Too many enquiries from this connection. Please try again later or call the office." });
   }
@@ -163,7 +172,7 @@ async function handler(req, res) {
         console.error("Sync failed:", err);
         agent.sync = [];
       }
-      return send(res, 200, { assessment: body.action === "simulate" ? assessment : undefined, summary, agent, demo: isDemoMode() });
+      return send(res, 200, { assessment: body.action === "simulate" ? assessment : undefined, summary, agent, result: clientResult(summary, agent, settings), demo: isDemoMode() });
     }
 
     return send(res, 400, { error: "Unknown action" });

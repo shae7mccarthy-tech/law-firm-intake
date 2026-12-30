@@ -35,6 +35,10 @@
     "api/health.js": {
       "maxDuration": 10,
       "includeFiles": "firms/**"
+    },
+    "api/inbound-email.js": {
+      "maxDuration": 60,
+      "includeFiles": "firms/**"
     }
   },
   "crons": [
