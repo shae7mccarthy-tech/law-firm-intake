@@ -2,3 +2,8 @@ node_modules/
 .env
 .vercel/
 .DS_Store
+
+# Real firm data must never be committed (the repository is public).
+conflicts*.csv
+conflict-list*.*
+private/
